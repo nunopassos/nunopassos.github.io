@@ -257,7 +257,7 @@ const XRAY_INSPECT_SELECTOR =
 function inspectElement(el, force = false) {
   if (root.dataset.xray !== "on" || !xrayInspect || !el) return;
   if (pinnedElement && !force) return;
-  if (xrayPanel && xrayPanel.contains(el)) return;
+  if ((xrayPanel && xrayPanel.contains(el)) || (xrayInspect && xrayInspect.contains(el))) return;
   const target = el.closest(XRAY_INSPECT_SELECTOR);
   if (!target) return;
   const tag = target.tagName.toLowerCase();
@@ -484,6 +484,7 @@ function renderXray() {
     const main = document.querySelector("main");
     if (main) {
       const clone = main.cloneNode(true);
+      clone.querySelector("#xray-inspect")?.remove();
       clone.querySelector("#xray-panel")?.remove();
       xrayHtml.textContent = clone.outerHTML.trim();
     }
@@ -595,9 +596,10 @@ if (docsTech && !docsTech.hasChildNodes()) {
 
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target.closest("input, textarea, select, [contenteditable='true']")) return;
-  if (e.key === "x" && xrayToggle) xrayToggle.click();
-  if (e.key === "t" && themeToggle) themeToggle.click();
+  if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable='true']")) return;
+  const key = e.key.toLowerCase();
+  if (key === "x" && xrayToggle) xrayToggle.click();
+  if (key === "t" && themeToggle) themeToggle.click();
 });
 
 if (new URLSearchParams(location.search).get("xray") === "on") {
@@ -631,7 +633,11 @@ document.addEventListener("mouseover", (e) => inspectElement(e.target));
 document.addEventListener("focusin", (e) => inspectElement(e.target));
 document.addEventListener("click", (e) => {
   if (root.dataset.xray !== "on") return;
-  if (e.target.closest("a, button, summary") || (xrayPanel && xrayPanel.contains(e.target))) return;
+  if (
+    e.target.closest("a, button, summary") ||
+    (xrayPanel && xrayPanel.contains(e.target)) ||
+    (xrayInspect && xrayInspect.contains(e.target))
+  ) return;
   const target = e.target.closest(XRAY_INSPECT_SELECTOR);
   if (!target) return;
   if (pinnedElement) {

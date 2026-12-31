@@ -165,13 +165,13 @@ button:active {
 }
 
 :root[data-xray="on"] main,
-:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button) {
+:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button):not(#xray-inspect) {
   outline: 1px dashed var(--xray);
   outline-offset: 2px;
 }
 
-:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button):hover,
-:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button):focus-visible {
+:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button):not(#xray-inspect):hover,
+:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button):not(#xray-inspect):focus-visible {
   outline-style: solid;
   outline-width: 2px;
 }
