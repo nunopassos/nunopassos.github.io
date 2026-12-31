@@ -12,7 +12,7 @@
     <header class="site-header">
       <h1>nunopassos</h1>
       <div class="controls">
-        <button id="theme-toggle" type="button">Toggle theme</button>
+        <button id="theme-toggle" type="button" data-xray-role="theme">Toggle theme</button>
         <button id="xray-toggle" type="button" aria-pressed="false">X-Ray: off</button>
       </div>
     </header>
@@ -22,18 +22,25 @@
     <section aria-labelledby="repos-heading">
       <div class="section-header">
         <h2 id="repos-heading">Recent GitHub repos</h2>
-        <button id="repos-refresh" type="button">Refresh</button>
+        <button id="repos-refresh" type="button" data-xray-role="fetch()">Refresh</button>
       </div>
       <p class="muted" id="repos-status">Loading…</p>
-      <ul class="repo-list" id="repos-list"></ul>
+      <ul class="repo-list" id="repos-list" data-xray-role="animate"></ul>
     </section>
     <aside id="xray-panel" class="xray-panel" hidden>
-      <h3>X-Ray Inspector</h3>
+      <div class="xray-header">
+        <h3>X-Ray Inspector</h3>
+        <button id="xray-replay" type="button">Replay animations</button>
+      </div>
       <dl class="xray-state" id="xray-state"></dl>
-      <h4>Inspected element (hover or focus)</h4>
-      <p class="xray-inspect" id="xray-inspect">Move over any outlined element to inspect its tag, size, and computed styles.</p>
+      <h4>Inspected element (hover to preview, click text to pin)</h4>
+      <p class="xray-inspect" id="xray-inspect">Move over any outlined element to inspect its tag, size, styles, and motion.</p>
       <h4>Logic trace</h4>
       <ol class="xray-log" id="xray-log"></ol>
+      <details>
+        <summary>Last fetch() JSON</summary>
+        <pre><code id="xray-json">No fetch response yet.</code></pre>
+      </details>
       <details>
         <summary>HTML (live DOM)</summary>
         <pre><code id="xray-html"></code></pre>

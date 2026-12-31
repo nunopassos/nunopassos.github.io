@@ -8,12 +8,16 @@ const xrayLog = document.getElementById("xray-log");
 const xrayHtml = document.getElementById("xray-html");
 const xrayCss = document.getElementById("xray-css");
 const xrayJs = document.getElementById("xray-js");
+const xrayJson = document.getElementById("xray-json");
+const xrayReplay = document.getElementById("xray-replay");
 const reposRefresh = document.getElementById("repos-refresh");
 const reposStatus = document.getElementById("repos-status");
 const reposList = document.getElementById("repos-list");
 
 const trace = [];
 let sourcesLoaded = false;
+let pinnedElement = null;
+let lastFetchPayload = null;
 
 function recordTrace(entry) {
   trace.unshift(entry);
@@ -75,8 +79,9 @@ async function loadSources() {
   ]);
 }
 
-function inspectElement(el) {
+function inspectElement(el, force = false) {
   if (root.dataset.xray !== "on" || !xrayInspect || !el) return;
+  if (pinnedElement && !force) return;
   if (xrayPanel && xrayPanel.contains(el)) return;
   const target = el.closest("main section, main header, main h1, main h2, main p, main ul, main li, main a, main button, main");
   if (!target) return;
@@ -84,14 +89,20 @@ function inspectElement(el) {
   const id = target.id ? `#${target.id}` : "";
   const rect = target.getBoundingClientRect();
   const cs = getComputedStyle(target);
+  const anim = cs.animationName !== "none" ? cs.animationName : "none";
+  const trans = cs.transitionProperty !== "all" && cs.transitionProperty !== "none"
+    ? cs.transitionProperty
+    : "none";
+  const pinLabel = target === pinnedElement ? " [pinned]" : "";
   xrayInspect.textContent =
-    `<${tag}${id}> | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | color: ${cs.color}`;
+    `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}`;
 }
 
 async function fetchRepos() {
   if (!reposStatus || !reposList) return;
   const url = "https://api.github.com/users/nunopassos/repos?sort=updated&per_page=3";
   reposStatus.textContent = "Fetching from GitHub API…";
+  reposStatus.classList.add("is-loading");
   const started = performance.now();
   try {
     const res = await fetch(url);
@@ -100,9 +111,17 @@ async function fetchRepos() {
       throw new Error(`HTTP ${res.status}`);
     }
     const repos = await res.json();
+    lastFetchPayload = repos.map(({ name, description, html_url, stargazers_count, updated_at }) => ({
+      name,
+      description,
+      html_url,
+      stargazers_count,
+      updated_at
+    }));
     reposList.innerHTML = "";
-    for (const repo of repos) {
+    repos.forEach((repo, index) => {
       const li = document.createElement("li");
+      li.style.animationDelay = `${index * 60}ms`;
       const link = document.createElement("a");
       link.href = repo.html_url;
       link.textContent = repo.name;
@@ -111,12 +130,15 @@ async function fetchRepos() {
         li.append(` — ${repo.description}`);
       }
       reposList.appendChild(li);
-    }
+    });
     reposStatus.textContent = `Loaded ${repos.length} repos (${ms}ms)`;
     recordTrace(`fetch(${res.status}) -> ${repos.length} repos in ${ms}ms`);
   } catch (err) {
+    lastFetchPayload = { error: err.message };
     reposStatus.textContent = `Could not load repos (${err.message})`;
     recordTrace(`fetch failed: ${err.message}`);
+  } finally {
+    reposStatus.classList.remove("is-loading");
   }
 }
 
@@ -138,6 +160,9 @@ function renderXray() {
   }
   if (xrayLog) {
     xrayLog.innerHTML = trace.map((item) => `<li>${item}</li>`).join("");
+  }
+  if (xrayJson && lastFetchPayload) {
+    xrayJson.textContent = JSON.stringify(lastFetchPayload, null, 2);
   }
   if (xrayHtml) {
     const main = document.querySelector("main");
@@ -180,7 +205,34 @@ if (reposRefresh) {
   reposRefresh.addEventListener("click", () => fetchRepos());
 }
 
+if (xrayReplay) {
+  xrayReplay.addEventListener("click", () => {
+    if (!reposList) return;
+    const items = reposList.querySelectorAll("li");
+    items.forEach((li) => {
+      li.style.animation = "none";
+      void li.offsetWidth;
+      li.style.animation = "";
+    });
+    recordTrace("replay -> restarted list animations");
+  });
+}
+
 fetchRepos();
 
 document.addEventListener("mouseover", (e) => inspectElement(e.target));
 document.addEventListener("focusin", (e) => inspectElement(e.target));
+document.addEventListener("click", (e) => {
+  if (root.dataset.xray !== "on") return;
+  if (e.target.closest("a, button, summary") || (xrayPanel && xrayPanel.contains(e.target))) return;
+  const target = e.target.closest("main section, main header, main h1, main h2, main p, main ul, main li, main");
+  if (!target) return;
+  if (pinnedElement) {
+    pinnedElement.removeAttribute("data-xray-pinned");
+  }
+  pinnedElement = pinnedElement === target ? null : target;
+  if (pinnedElement) {
+    pinnedElement.setAttribute("data-xray-pinned", "true");
+    inspectElement(pinnedElement, true);
+  }
+});
