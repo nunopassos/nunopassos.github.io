@@ -4,23 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>nunopassos</title>
-  <style>
-    body {
-      max-width: 40rem;
-      margin: 4rem auto;
-      padding: 0 1.5rem;
-      font-family: system-ui, sans-serif;
-      line-height: 1.6;
-      color: #222;
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
   <main>
-    <h1>nunopassos</h1>
+    <header class="site-header">
+      <h1>nunopassos</h1>
+      <div class="controls">
+        <button id="theme-toggle" type="button">Toggle theme</button>
+        <button id="xray-toggle" type="button" aria-pressed="false">X-Ray: off</button>
+      </div>
+    </header>
     <p><a href="https://github.com/nunopassos">GitHub</a></p>
     <h2>About this site</h2>
-    <p>Built with HTML and CSS and hosted on GitHub Pages. No JavaScript, framework, or database.</p>
+    <p>Built with HTML, CSS, and vanilla JavaScript, hosted on GitHub Pages. No framework or build step.</p>
+    <aside id="xray-panel" class="xray-panel" hidden>
+      <h3>X-Ray Inspector</h3>
+      <dl class="xray-state" id="xray-state"></dl>
+      <h4>Inspected element (hover or focus)</h4>
+      <p class="xray-inspect" id="xray-inspect">Move over any outlined element to inspect its tag, size, and computed styles.</p>
+      <h4>Logic trace</h4>
+      <ol class="xray-log" id="xray-log"></ol>
+      <details>
+        <summary>HTML (live DOM)</summary>
+        <pre><code id="xray-html"></code></pre>
+      </details>
+      <details>
+        <summary>CSS (styles.css)</summary>
+        <pre><code id="xray-css"></code></pre>
+      </details>
+      <details>
+        <summary>JavaScript (script.js)</summary>
+        <pre><code id="xray-js"></code></pre>
+      </details>
+    </aside>
   </main>
 </body>
 </html>

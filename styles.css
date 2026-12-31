@@ -1,0 +1,142 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #222222;
+  --muted: #555555;
+  --border: #dddddd;
+  --xray: #0969da;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181d;
+    --fg: #e8eaed;
+    --muted: #a0a6b0;
+    --border: #2e323b;
+    --xray: #58a6ff;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #16181d;
+  --fg: #e8eaed;
+  --muted: #a0a6b0;
+  --border: #2e323b;
+  --xray: #58a6ff;
+}
+
+body {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+a {
+  color: inherit;
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+:root[data-xray="on"] main,
+:root[data-xray="on"] main :is(header, h1, h2, p, a, button) {
+  outline: 1px dashed var(--xray);
+  outline-offset: 2px;
+}
+
+:root[data-xray="on"] main :is(header, h1, h2, p, a, button):hover,
+:root[data-xray="on"] main :is(header, h1, h2, p, a, button):focus-visible {
+  outline-style: solid;
+  outline-width: 2px;
+}
+
+:root[data-xray="on"] main {
+  padding: 1rem;
+}
+
+.xray-panel {
+  margin-top: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--xray);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+}
+
+.xray-panel h3,
+.xray-panel h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--xray);
+}
+
+.xray-panel h4 {
+  margin-top: 1rem;
+}
+
+.xray-state {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.xray-state dt {
+  color: var(--muted);
+}
+
+.xray-state dd {
+  margin: 0;
+}
+
+.xray-inspect {
+  margin: 0;
+  color: var(--fg);
+}
+
+.xray-log {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.xray-panel details {
+  margin-top: 0.5rem;
+}
+
+.xray-panel summary {
+  cursor: pointer;
+}
+
+.xray-panel pre {
+  overflow-x: auto;
+  margin: 0.5rem 0 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  white-space: pre-wrap;
+}
