@@ -30,9 +30,9 @@ const TECH_STACK = [
     decision: "Keeps markup accessible and readable without extra wrapper divs or templates."
   },
   {
-    name: "CSS Custom Properties & @keyframes",
-    role: "Light/dark theming (--bg, --fg) and staggered entrance/pulse motion",
-    decision: "Variables pierce Shadow DOM and adapt automatically with prefers-color-scheme and prefers-reduced-motion."
+    name: "CSS Custom Properties, @keyframes & @container",
+    role: "Light/dark theming (--bg, --fg), staggered motion, and container-based card layout",
+    decision: "Variables pierce Shadow DOM, motion respects prefers-reduced-motion, and @container makes <repo-card> adapt to its own width."
   },
   {
     name: "Web Components (<repo-card> + Shadow DOM)",
@@ -75,7 +75,11 @@ class RepoCard extends HTMLElement {
 
     this.shadowRoot.innerHTML = `
       <style>
-        :host { display: block; }
+        :host {
+          display: block;
+          container-type: inline-size;
+          container-name: repo-card;
+        }
         .card {
           padding: 0.65rem 0.85rem;
           border: 1px solid var(--border);
@@ -83,9 +87,17 @@ class RepoCard extends HTMLElement {
         }
         .top {
           display: flex;
-          justify-content: space-between;
-          gap: 0.5rem;
+          flex-direction: column;
+          gap: 0.15rem;
           font-weight: 600;
+        }
+        @container repo-card (min-width: 360px) {
+          .top {
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 0.5rem;
+          }
         }
         a { color: inherit; }
         .stars { color: var(--muted); font-weight: 400; font-size: 0.85em; }
@@ -180,9 +192,10 @@ function inspectElement(el, force = false) {
     ? cs.transitionProperty
     : "none";
   const shadow = target.shadowRoot ? " | shadowRoot: open" : "";
+  const container = cs.containerType && cs.containerType !== "normal" ? ` | container: ${cs.containerType}` : "";
   const pinLabel = target === pinnedElement ? " [pinned]" : "";
   xrayInspect.textContent =
-    `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}${shadow}`;
+    `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}${shadow}${container}`;
 }
 
 async function fetchRepos() {
