@@ -11,48 +11,46 @@
 <body>
   <main>
     <header class="site-header">
-      <h1>nunopassos</h1>
+      <div class="site-identity">
+        <h1>nunopassos</h1>
+        <a href="https://github.com/nunopassos">GitHub</a>
+      </div>
       <div class="controls">
-        <button id="theme-toggle" type="button" data-xray-role="theme">Toggle theme</button>
+        <button id="theme-toggle" type="button" data-xray-role="theme">Theme: dark</button>
         <button id="xray-toggle" type="button" aria-pressed="false">X-Ray: off</button>
         <button id="share-btn" type="button" data-xray-role="share/clip">Share</button>
       </div>
     </header>
-    <p><a href="https://github.com/nunopassos">GitHub</a></p>
-    <section aria-labelledby="about-heading" class="about-section">
-      <h2 id="about-heading">About &amp; Docs</h2>
-      <p>A zero-build, dependency-free personal site on GitHub Pages used as a live sandbox for core web platform standards. Every feature runs natively in the browser with no bundler, framework, or build step.</p>
-
-      <h3>Architecture</h3>
-      <dl class="docs-grid">
-        <dt><code>index.html</code></dt>
-        <dd>Semantic HTML5 landmarks (<code>&lt;main&gt;</code>, <code>&lt;header&gt;</code>, <code>&lt;section&gt;</code>, <code>&lt;aside&gt;</code>) and the X-Ray Inspector shell.</dd>
-        <dt><code>styles.css</code></dt>
-        <dd>CSS custom properties for light/dark themes, <code>@keyframes</code> motion, <code>prefers-reduced-motion</code>, X-Ray outlines, and View Transitions.</dd>
-        <dt><code>script.js</code></dt>
-        <dd>Vanilla ES logic: <code>&lt;repo-card&gt;</code> Web Component, GitHub API <code>fetch()</code> + IndexedDB cache, Canvas 2D chart, Share/Clipboard/URL APIs, and X-Ray telemetry.</dd>
-        <dt><code>sw.js</code> &amp; <code>manifest.webmanifest</code></dt>
-        <dd>Network-first Service Worker (<code>site-v1</code>) for offline shell caching and installable PWA metadata.</dd>
-      </dl>
-
-      <h3>Implemented Web Standards</h3>
-      <ul class="docs-list">
-        <li><strong>UI &amp; Components:</strong> Custom element <code>&lt;repo-card&gt;</code> with open Shadow DOM and <code>@container</code> queries so cards adapt to their own width.</li>
-        <li><strong>Graphics &amp; Motion:</strong> HiDPI-scaled HTML5 <code>&lt;canvas&gt;</code> bar chart with hover hit-testing, plus View Transitions API cross-fades.</li>
-        <li><strong>Data &amp; Persistence:</strong> Live <code>fetch()</code> from the GitHub REST API, IndexedDB (<code>site-db</code>) caching for instant/offline rendering, and <code>localStorage</code> theme persistence.</li>
-        <li><strong>Browser &amp; URL APIs:</strong> <code>navigator.share()</code> with Clipboard API fallback, plus <code>URLSearchParams</code> + <code>history.replaceState()</code> for shareable <code>?xray=on</code> state.</li>
-      </ul>
-
-      <p class="muted">Tip: Toggle <strong>X-Ray</strong> above to inspect live DOM nodes, computed CSS variables, metadata, technology decisions, and source code.</p>
-    </section>
+    <p id="xray-inspect" class="xray-inspect-bar" hidden aria-live="polite">Hover any outlined element to inspect; click text to pin.</p>
     <section aria-labelledby="repos-heading">
       <div class="section-header">
         <h2 id="repos-heading">Recent GitHub repos</h2>
         <button id="repos-refresh" type="button" data-xray-role="fetch()">Refresh</button>
       </div>
-      <p class="muted" id="repos-status">Loading…</p>
+      <p class="muted" id="repos-status" aria-live="polite">Loading…</p>
       <canvas id="repo-chart" class="repo-chart" width="600" height="150" data-xray-role="canvas-2d" aria-label="Repository sizes in kilobytes"></canvas>
       <ul class="repo-list" id="repos-list" data-xray-role="animate"></ul>
+    </section>
+    <section aria-labelledby="about-heading" class="about-section">
+      <h2 id="about-heading">About &amp; Docs</h2>
+      <p>A zero-build, dependency-free personal site on GitHub Pages—built to explore core web platform standards with no bundler or framework.</p>
+      <details class="docs-details">
+        <summary>Architecture (5 files)</summary>
+        <dl class="docs-grid">
+          <dt><code>index.html</code></dt>
+          <dd>Semantic HTML5 landmarks and the X-Ray Inspector shell.</dd>
+          <dt><code>styles.css</code></dt>
+          <dd>Custom properties, <code>@keyframes</code>, <code>prefers-reduced-motion</code>, X-Ray outlines, and View Transitions.</dd>
+          <dt><code>script.js</code></dt>
+          <dd><code>&lt;repo-card&gt;</code> Web Component, GitHub <code>fetch()</code> + IndexedDB cache, Canvas 2D chart, Share/URL APIs, and X-Ray.</dd>
+          <dt><code>sw.js</code> &amp; <code>manifest.webmanifest</code></dt>
+          <dd>Network-first Service Worker (<code>site-v1</code>) for offline shell caching and PWA metadata.</dd>
+        </dl>
+      </details>
+      <details class="docs-details">
+        <summary>Standards &amp; Decisions (What · Why · How)</summary>
+        <ul class="docs-tech" id="docs-tech"></ul>
+      </details>
     </section>
     <aside id="xray-panel" class="xray-panel" hidden>
       <div class="xray-header">
@@ -63,14 +61,12 @@
         </div>
       </div>
       <dl class="xray-state" id="xray-state"></dl>
-      <h4>Metadata &amp; environment</h4>
-      <dl class="xray-state" id="xray-meta"></dl>
-      <h4>Technologies &amp; decisions</h4>
-      <ul class="xray-tech" id="xray-tech"></ul>
-      <h4>Inspected element (hover to preview, click text to pin)</h4>
-      <p class="xray-inspect" id="xray-inspect">Move over any outlined element to inspect its tag, size, styles, and motion.</p>
       <h4>Logic trace</h4>
       <ol class="xray-log" id="xray-log"></ol>
+      <details>
+        <summary>Metadata &amp; environment</summary>
+        <dl class="xray-state" id="xray-meta"></dl>
+      </details>
       <details>
         <summary>Last fetch() JSON</summary>
         <pre><code id="xray-json">No fetch response yet.</code></pre>

@@ -4,7 +4,7 @@ const xrayToggle = document.getElementById("xray-toggle");
 const xrayPanel = document.getElementById("xray-panel");
 const xrayState = document.getElementById("xray-state");
 const xrayMeta = document.getElementById("xray-meta");
-const xrayTech = document.getElementById("xray-tech");
+const docsTech = document.getElementById("docs-tech");
 const xrayInspect = document.getElementById("xray-inspect");
 const xrayLog = document.getElementById("xray-log");
 const xrayHtml = document.getElementById("xray-html");
@@ -30,58 +30,69 @@ let idbStatus = "indexedDB" in window ? "checking…" : "unsupported";
 const TECH_STACK = [
   {
     name: "HTML5 & Semantic Landmarks",
-    role: "Structure (<main>, <header>, <section>, <aside>, <details>)",
-    decision: "Keeps markup accessible and readable without extra wrapper divs or templates."
+    role: "Document structure (<main>, <header>, <section>, <aside>, <details>)",
+    decision: "Keeps markup accessible and readable without extra wrapper divs.",
+    how: "index.html defines landmarks, aria-live regions, and native <details> disclosures."
   },
   {
     name: "CSS Custom Properties, @keyframes & @container",
-    role: "Light/dark theming (--bg, --fg), staggered motion, and container-based card layout",
-    decision: "Variables pierce Shadow DOM, motion respects prefers-reduced-motion, and @container makes <repo-card> adapt to its own width."
+    role: "Light/dark theming (--bg, --fg), staggered motion, and container-based layout",
+    decision: "Variables pierce Shadow DOM, motion respects prefers-reduced-motion, and @container adapts <repo-card> to its width.",
+    how: "styles.css tokens on :root plus scoped @container rules inside RepoCard."
   },
   {
     name: "Web Components (<repo-card> + Shadow DOM)",
     role: "Encapsulated repo cards with scoped <style> in attachShadow({ mode: 'open' })",
-    decision: "Isolates card styles natively in the browser without a component framework."
+    decision: "Isolates card styles natively in the browser without a component framework.",
+    how: "customElements.define('repo-card', RepoCard) builds DOM safely with textContent."
   },
   {
     name: "HTML5 Canvas (2D Context)",
     role: "HiDPI-scaled bar chart visualizing live GitHub repo sizes (KB) & languages",
-    decision: "Draws data-driven graphics directly from fetch() JSON with hover hit-testing and zero SVG DOM overhead."
+    decision: "Draws data-driven graphics directly from fetch() JSON with hover hit-testing and zero SVG DOM overhead.",
+    how: "drawRepoChart() scales <canvas id='repo-chart'> by devicePixelRatio and handles pointermove."
   },
   {
     name: "View Transitions API (startViewTransition)",
     role: "Smooth cross-fades for theme changes, X-Ray panel, and repo refreshes",
-    decision: "Progressively enhances DOM updates and falls back cleanly when unsupported or reduced motion is preferred."
+    decision: "Progressively enhances DOM updates and falls back cleanly when unsupported or reduced motion is preferred.",
+    how: "withViewTransition() wraps DOM mutations when startViewTransition is available."
   },
   {
     name: "Browser APIs (Clipboard, Web Share & URLSearchParams)",
     role: "Copies JSON/links, invokes native share sheets, and syncs ?xray=on in the URL",
-    decision: "Uses native browser capabilities with clipboard fallback and history.replaceState for shareable state."
+    decision: "Uses native browser capabilities with clipboard fallback and history.replaceState for shareable state.",
+    how: "navigator.share() with navigator.clipboard.writeText() fallback and URLSearchParams."
   },
   {
     name: "Fetch API (async/await)",
     role: "Live data from api.github.com/users/nunopassos/repos",
-    decision: "Keeps content fresh at runtime with explicit status, timing, and error handling."
+    decision: "Keeps content fresh at runtime with explicit status, timing, and error handling.",
+    how: "fetchRepos() requests the 3 most recently updated repos and records timing."
   },
   {
     name: "Web Storage (localStorage)",
     role: "Persists explicit light/dark theme choice across visits",
-    decision: "Simple synchronous key-value storage; falls back to OS preference when unset."
+    decision: "Simple synchronous key-value storage; falls back to OS preference when unset.",
+    how: "Reads and writes localStorage.theme on load and #theme-toggle clicks."
   },
   {
     name: "IndexedDB (Client-Side Database)",
     role: "Caches structured GitHub repo JSON in site-db / kv for instant & offline rendering",
-    decision: "Asynchronous structured storage complements localStorage and lets cards + Canvas render before fetch() completes."
+    decision: "Asynchronous structured storage complements localStorage and lets cards + Canvas render before fetch() completes.",
+    how: "openSiteDb(), readCachedRepos(), and writeCachedRepos() implement stale-while-revalidate."
   },
   {
     name: "Service Worker (sw.js) & Web App Manifest",
     role: "Caches app shell (site-v1) and enables installable standalone metadata",
-    decision: "Network-first for same-origin GETs so updates appear immediately online while still working offline."
+    decision: "Network-first for same-origin GETs so updates appear immediately online while still working offline.",
+    how: "sw.js caches ok responses on GET; manifest.webmanifest declares standalone metadata."
   },
   {
     name: "GitHub Pages",
     role: "Static HTTPS hosting directly from the main branch",
-    decision: "Zero-build deployment: every push updates the live site with no bundler or server."
+    decision: "Zero-build deployment: every push updates the live site with no bundler or server.",
+    how: "Serves index.html and static assets directly from main."
   }
 ];
 
@@ -183,7 +194,8 @@ function applyTheme(theme) {
   root.dataset.theme = theme;
   if (themeToggle) {
     const next = theme === "dark" ? "light" : "dark";
-    themeToggle.textContent = `Switch to ${next} mode`;
+    themeToggle.textContent = `Theme: ${theme}`;
+    themeToggle.setAttribute("aria-label", `Switch to ${next} mode`);
     themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
   }
   drawRepoChart();
@@ -195,6 +207,9 @@ function setXray(enabled) {
   if (xrayToggle) {
     xrayToggle.textContent = `X-Ray: ${enabled ? "on" : "off"}`;
     xrayToggle.setAttribute("aria-pressed", String(enabled));
+  }
+  if (xrayInspect) {
+    xrayInspect.hidden = !enabled;
   }
   if (xrayPanel) {
     xrayPanel.hidden = !enabled;
@@ -459,19 +474,6 @@ function renderXray() {
       if (lastDd) lastDd.textContent = "unsupported";
     }
   }
-  if (xrayTech && !xrayTech.hasChildNodes()) {
-    TECH_STACK.forEach((item) => {
-      const li = document.createElement("li");
-      const title = document.createElement("strong");
-      title.textContent = item.name;
-      const role = document.createElement("span");
-      role.textContent = `What: ${item.role}`;
-      const decision = document.createElement("span");
-      decision.textContent = `Why: ${item.decision}`;
-      li.append(title, role, decision);
-      xrayTech.appendChild(li);
-    });
-  }
   if (xrayLog) {
     xrayLog.innerHTML = trace.map((item) => `<li>${item}</li>`).join("");
   }
@@ -574,6 +576,29 @@ if (xrayCopyJson) {
     copyText(text, xrayCopyJson, "JSON");
   });
 }
+
+if (docsTech && !docsTech.hasChildNodes()) {
+  TECH_STACK.forEach((item) => {
+    const li = document.createElement("li");
+    const title = document.createElement("strong");
+    title.textContent = item.name;
+    const role = document.createElement("span");
+    role.textContent = `What: ${item.role}`;
+    const decision = document.createElement("span");
+    decision.textContent = `Why: ${item.decision}`;
+    const how = document.createElement("span");
+    how.textContent = `How: ${item.how}`;
+    li.append(title, role, decision, how);
+    docsTech.appendChild(li);
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest("input, textarea, select, [contenteditable='true']")) return;
+  if (e.key === "x" && xrayToggle) xrayToggle.click();
+  if (e.key === "t" && themeToggle) themeToggle.click();
+});
 
 if (new URLSearchParams(location.search).get("xray") === "on") {
   setXray(true);
