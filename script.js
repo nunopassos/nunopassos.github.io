@@ -89,6 +89,12 @@ const TECH_STACK = [
     how: "sw.js caches ok responses on GET; manifest.webmanifest declares standalone metadata."
   },
   {
+    name: "Performance & Resource Timing API",
+    role: "Measures real navigation timing (TTFB, DOM ready) and same-origin transfer size",
+    decision: "Proves the site's zero-build, lightweight footprint directly in X-Ray with zero external analytics.",
+    how: "getPerformanceSummary() reads performance.getEntriesByType('navigation' | 'resource')."
+  },
+  {
     name: "GitHub Pages",
     role: "Static HTTPS hosting directly from the main branch",
     decision: "Zero-build deployment: every push updates the live site with no bundler or server.",
@@ -422,6 +428,30 @@ async function fetchRepos(useCacheFirst = false) {
   }
 }
 
+function getPerformanceSummary() {
+  if (typeof performance === "undefined" || typeof performance.getEntriesByType !== "function") {
+    return "unsupported";
+  }
+  const nav = performance.getEntriesByType("navigation")[0];
+  const resources = performance
+    .getEntriesByType("resource")
+    .filter((entry) => entry.name.startsWith(location.origin));
+  const parts = [];
+  if (nav) {
+    const ttfb = Math.max(0, Math.round(nav.responseStart - nav.requestStart));
+    const domReady = Math.max(0, Math.round(nav.domContentLoadedEventEnd || nav.domInteractive));
+    parts.push(`TTFB ${ttfb}ms`, `DOM ${domReady}ms`);
+  }
+  const entries = nav ? [nav, ...resources] : resources;
+  const bytes = entries.reduce((sum, e) => sum + (e.transferSize || e.decodedBodySize || 0), 0);
+  if (entries.length) {
+    const kb = bytes ? ` (${(bytes / 1024).toFixed(1)} KB)` : "";
+    const label = entries.length === 1 ? "req" : "reqs";
+    parts.push(`${entries.length} local ${label}${kb}`);
+  }
+  return parts.length ? parts.join(" · ") : "unavailable";
+}
+
 function renderDefinitionList(container, entries) {
   container.textContent = "";
   entries.forEach(([k, v, attr]) => {
@@ -458,6 +488,7 @@ function renderXray() {
       ["viewTransitions", typeof document.startViewTransition === "function" ? "supported" : "unsupported"],
       ["clipboard / share", `${navigator.clipboard ? "yes" : "no"} / ${typeof navigator.share === "function" ? "yes" : "no"}`],
       ["indexedDB", idbStatus],
+      ["performance", getPerformanceSummary()],
       ["DOM / Shadow", `${document.querySelectorAll("*").length} nodes / ${cardCount} <repo-card>`],
       ["cache storage", "checking…", "cache"]
     ]);
