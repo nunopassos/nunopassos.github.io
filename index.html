@@ -19,6 +19,14 @@
     <p><a href="https://github.com/nunopassos">GitHub</a></p>
     <h2>About this site</h2>
     <p>Built with HTML, CSS, and vanilla JavaScript, hosted on GitHub Pages. No framework or build step.</p>
+    <section aria-labelledby="repos-heading">
+      <div class="section-header">
+        <h2 id="repos-heading">Recent GitHub repos</h2>
+        <button id="repos-refresh" type="button">Refresh</button>
+      </div>
+      <p class="muted" id="repos-status">Loading…</p>
+      <ul class="repo-list" id="repos-list"></ul>
+    </section>
     <aside id="xray-panel" class="xray-panel" hidden>
       <h3>X-Ray Inspector</h3>
       <dl class="xray-state" id="xray-state"></dl>

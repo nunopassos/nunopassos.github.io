@@ -8,6 +8,9 @@ const xrayLog = document.getElementById("xray-log");
 const xrayHtml = document.getElementById("xray-html");
 const xrayCss = document.getElementById("xray-css");
 const xrayJs = document.getElementById("xray-js");
+const reposRefresh = document.getElementById("repos-refresh");
+const reposStatus = document.getElementById("repos-status");
+const reposList = document.getElementById("repos-list");
 
 const trace = [];
 let sourcesLoaded = false;
@@ -75,7 +78,7 @@ async function loadSources() {
 function inspectElement(el) {
   if (root.dataset.xray !== "on" || !xrayInspect || !el) return;
   if (xrayPanel && xrayPanel.contains(el)) return;
-  const target = el.closest("main header, main h1, main h2, main p, main a, main button, main");
+  const target = el.closest("main section, main header, main h1, main h2, main p, main ul, main li, main a, main button, main");
   if (!target) return;
   const tag = target.tagName.toLowerCase();
   const id = target.id ? `#${target.id}` : "";
@@ -83,6 +86,38 @@ function inspectElement(el) {
   const cs = getComputedStyle(target);
   xrayInspect.textContent =
     `<${tag}${id}> | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | color: ${cs.color}`;
+}
+
+async function fetchRepos() {
+  if (!reposStatus || !reposList) return;
+  const url = "https://api.github.com/users/nunopassos/repos?sort=updated&per_page=3";
+  reposStatus.textContent = "Fetching from GitHub API…";
+  const started = performance.now();
+  try {
+    const res = await fetch(url);
+    const ms = Math.round(performance.now() - started);
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const repos = await res.json();
+    reposList.innerHTML = "";
+    for (const repo of repos) {
+      const li = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = repo.html_url;
+      link.textContent = repo.name;
+      li.appendChild(link);
+      if (repo.description) {
+        li.append(` — ${repo.description}`);
+      }
+      reposList.appendChild(li);
+    }
+    reposStatus.textContent = `Loaded ${repos.length} repos (${ms}ms)`;
+    recordTrace(`fetch(${res.status}) -> ${repos.length} repos in ${ms}ms`);
+  } catch (err) {
+    reposStatus.textContent = `Could not load repos (${err.message})`;
+    recordTrace(`fetch failed: ${err.message}`);
+  }
 }
 
 function renderXray() {
@@ -140,6 +175,12 @@ if (xrayToggle) {
     recordTrace(`click #xray-toggle -> X-Ray ${nextXray ? "on" : "off"}`);
   });
 }
+
+if (reposRefresh) {
+  reposRefresh.addEventListener("click", () => fetchRepos());
+}
+
+fetchRepos();
 
 document.addEventListener("mouseover", (e) => inspectElement(e.target));
 document.addEventListener("focusin", (e) => inspectElement(e.target));

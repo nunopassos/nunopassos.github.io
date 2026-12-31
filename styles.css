@@ -39,12 +39,25 @@ a {
   color: inherit;
 }
 
-.site-header {
+.site-header,
+.section-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.repo-list {
+  padding-left: 1.25rem;
+}
+
+.repo-list li + li {
+  margin-top: 0.35rem;
 }
 
 .controls {
@@ -64,13 +77,13 @@ button {
 }
 
 :root[data-xray="on"] main,
-:root[data-xray="on"] main :is(header, h1, h2, p, a, button) {
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, a, button) {
   outline: 1px dashed var(--xray);
   outline-offset: 2px;
 }
 
-:root[data-xray="on"] main :is(header, h1, h2, p, a, button):hover,
-:root[data-xray="on"] main :is(header, h1, h2, p, a, button):focus-visible {
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, a, button):hover,
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, a, button):focus-visible {
   outline-style: solid;
   outline-width: 2px;
 }
