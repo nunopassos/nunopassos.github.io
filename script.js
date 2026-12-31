@@ -3,6 +3,8 @@ const themeToggle = document.getElementById("theme-toggle");
 const xrayToggle = document.getElementById("xray-toggle");
 const xrayPanel = document.getElementById("xray-panel");
 const xrayState = document.getElementById("xray-state");
+const xrayMeta = document.getElementById("xray-meta");
+const xrayTech = document.getElementById("xray-tech");
 const xrayInspect = document.getElementById("xray-inspect");
 const xrayLog = document.getElementById("xray-log");
 const xrayHtml = document.getElementById("xray-html");
@@ -20,6 +22,44 @@ let sourcesLoaded = false;
 let pinnedElement = null;
 let lastFetchPayload = null;
 let swStatus = "not checked";
+
+const TECH_STACK = [
+  {
+    name: "HTML5 & Semantic Landmarks",
+    role: "Structure (<main>, <header>, <section>, <aside>, <details>)",
+    decision: "Keeps markup accessible and readable without extra wrapper divs or templates."
+  },
+  {
+    name: "CSS Custom Properties & @keyframes",
+    role: "Light/dark theming (--bg, --fg) and staggered entrance/pulse motion",
+    decision: "Variables pierce Shadow DOM and adapt automatically with prefers-color-scheme and prefers-reduced-motion."
+  },
+  {
+    name: "Web Components (<repo-card> + Shadow DOM)",
+    role: "Encapsulated repo cards with scoped <style> in attachShadow({ mode: 'open' })",
+    decision: "Isolates card styles natively in the browser without a component framework."
+  },
+  {
+    name: "Fetch API (async/await)",
+    role: "Live data from api.github.com/users/nunopassos/repos",
+    decision: "Keeps content fresh at runtime with explicit status, timing, and error handling."
+  },
+  {
+    name: "Web Storage (localStorage)",
+    role: "Persists explicit light/dark theme choice across visits",
+    decision: "Simple synchronous key-value storage; falls back to OS preference when unset."
+  },
+  {
+    name: "Service Worker (sw.js) & Web App Manifest",
+    role: "Caches app shell (site-v1) and enables installable standalone metadata",
+    decision: "Network-first for same-origin GETs so updates appear immediately online while still working offline."
+  },
+  {
+    name: "GitHub Pages",
+    role: "Static HTTPS hosting directly from the main branch",
+    decision: "Zero-build deployment: every push updates the live site with no bundler or server."
+  }
+];
 
 class RepoCard extends HTMLElement {
   constructor() {
@@ -207,6 +247,54 @@ function renderXray() {
     xrayState.innerHTML = entries
       .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
       .join("");
+  }
+  if (xrayMeta) {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cardCount = document.querySelectorAll("repo-card").length;
+    const metaEntries = [
+      ["origin", location.origin === "null" ? "file://" : location.origin],
+      ["viewport", `${window.innerWidth}x${window.innerHeight}px`],
+      ["online / motion", `${navigator.onLine ? "online" : "offline"} / ${reducedMotion ? "reduced" : "full"}`],
+      ["DOM / Shadow", `${document.querySelectorAll("*").length} nodes / ${cardCount} <repo-card>`],
+      ["cache storage", "checking…"]
+    ];
+    xrayMeta.innerHTML = metaEntries
+      .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+      .join("");
+    if ("caches" in window) {
+      caches.keys().then(async (keys) => {
+        const details = await Promise.all(
+          keys.map(async (key) => {
+            const cache = await caches.open(key);
+            const reqs = await cache.keys();
+            return `${key} (${reqs.length} assets)`;
+          })
+        );
+        const lastDd = xrayMeta.querySelector("dd:last-of-type");
+        if (lastDd) {
+          lastDd.textContent = details.length ? details.join(", ") : "empty";
+        }
+      }).catch(() => {
+        const lastDd = xrayMeta.querySelector("dd:last-of-type");
+        if (lastDd) lastDd.textContent = "unavailable";
+      });
+    } else {
+      const lastDd = xrayMeta.querySelector("dd:last-of-type");
+      if (lastDd) lastDd.textContent = "unsupported";
+    }
+  }
+  if (xrayTech && !xrayTech.hasChildNodes()) {
+    TECH_STACK.forEach((item) => {
+      const li = document.createElement("li");
+      const title = document.createElement("strong");
+      title.textContent = item.name;
+      const role = document.createElement("span");
+      role.textContent = `What: ${item.role}`;
+      const decision = document.createElement("span");
+      decision.textContent = `Why: ${item.decision}`;
+      li.append(title, role, decision);
+      xrayTech.appendChild(li);
+    });
   }
   if (xrayLog) {
     xrayLog.innerHTML = trace.map((item) => `<li>${item}</li>`).join("");
