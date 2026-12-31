@@ -30,7 +30,7 @@
         <dt><code>styles.css</code></dt>
         <dd>CSS custom properties for light/dark themes, <code>@keyframes</code> motion, <code>prefers-reduced-motion</code>, X-Ray outlines, and View Transitions.</dd>
         <dt><code>script.js</code></dt>
-        <dd>Vanilla ES logic: <code>&lt;repo-card&gt;</code> Web Component, GitHub API <code>fetch()</code>, Canvas 2D chart, Share/Clipboard/URL APIs, and X-Ray telemetry.</dd>
+        <dd>Vanilla ES logic: <code>&lt;repo-card&gt;</code> Web Component, GitHub API <code>fetch()</code> + IndexedDB cache, Canvas 2D chart, Share/Clipboard/URL APIs, and X-Ray telemetry.</dd>
         <dt><code>sw.js</code> &amp; <code>manifest.webmanifest</code></dt>
         <dd>Network-first Service Worker (<code>site-v1</code>) for offline shell caching and installable PWA metadata.</dd>
       </dl>
@@ -39,7 +39,7 @@
       <ul class="docs-list">
         <li><strong>UI &amp; Components:</strong> Custom element <code>&lt;repo-card&gt;</code> with open Shadow DOM and <code>@container</code> queries so cards adapt to their own width.</li>
         <li><strong>Graphics &amp; Motion:</strong> HiDPI-scaled HTML5 <code>&lt;canvas&gt;</code> bar chart with hover hit-testing, plus View Transitions API cross-fades.</li>
-        <li><strong>Data &amp; Persistence:</strong> Live <code>fetch()</code> from the GitHub REST API and <code>localStorage</code> theme persistence.</li>
+        <li><strong>Data &amp; Persistence:</strong> Live <code>fetch()</code> from the GitHub REST API, IndexedDB (<code>site-db</code>) caching for instant/offline rendering, and <code>localStorage</code> theme persistence.</li>
         <li><strong>Browser &amp; URL APIs:</strong> <code>navigator.share()</code> with Clipboard API fallback, plus <code>URLSearchParams</code> + <code>history.replaceState()</code> for shareable <code>?xray=on</code> state.</li>
       </ul>
 

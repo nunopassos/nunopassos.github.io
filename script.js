@@ -25,6 +25,7 @@ let sourcesLoaded = false;
 let pinnedElement = null;
 let lastFetchPayload = null;
 let swStatus = "not checked";
+let idbStatus = "indexedDB" in window ? "checking…" : "unsupported";
 
 const TECH_STACK = [
   {
@@ -66,6 +67,11 @@ const TECH_STACK = [
     name: "Web Storage (localStorage)",
     role: "Persists explicit light/dark theme choice across visits",
     decision: "Simple synchronous key-value storage; falls back to OS preference when unset."
+  },
+  {
+    name: "IndexedDB (Client-Side Database)",
+    role: "Caches structured GitHub repo JSON in site-db / kv for instant & offline rendering",
+    decision: "Asynchronous structured storage complements localStorage and lets cards + Canvas render before fetch() completes."
   },
   {
     name: "Service Worker (sw.js) & Web App Manifest",
@@ -240,10 +246,112 @@ function inspectElement(el, force = false) {
     `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}${shadow}${container}${canvasInfo}`;
 }
 
-async function fetchRepos() {
+function openSiteDb() {
+  if (!("indexedDB" in window)) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("site-db", 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains("kv")) {
+          req.result.createObjectStore("kv");
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function readCachedRepos() {
+  const db = await openSiteDb();
+  if (!db) {
+    idbStatus = "unavailable";
+    return null;
+  }
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction("kv", "readonly");
+      const req = tx.objectStore("kv").get("recent-repos");
+      req.onsuccess = () => {
+        const val = req.result;
+        if (val && Array.isArray(val.repos)) {
+          const ageSec = Math.max(0, Math.round((Date.now() - val.savedAt) / 1000));
+          idbStatus = `site-db/kv (${val.repos.length} repos, ${ageSec}s ago)`;
+          resolve(val);
+        } else {
+          idbStatus = "site-db/kv (empty)";
+          resolve(null);
+        }
+      };
+      req.onerror = () => {
+        idbStatus = "read error";
+        resolve(null);
+      };
+    } catch {
+      idbStatus = "unavailable";
+      resolve(null);
+    }
+  });
+}
+
+async function writeCachedRepos(repos) {
+  const db = await openSiteDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put({ repos, savedAt: Date.now() }, "recent-repos");
+      tx.oncomplete = () => {
+        idbStatus = `site-db/kv (${repos.length} repos, just now)`;
+        renderXray();
+        resolve();
+      };
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+function renderReposList(repos) {
+  reposList.innerHTML = "";
+  repos.forEach((repo, index) => {
+    const li = document.createElement("li");
+    li.style.animationDelay = `${index * 60}ms`;
+    const card = document.createElement("repo-card");
+    card.setAttribute("name", repo.name);
+    card.setAttribute("url", repo.html_url);
+    card.setAttribute("stars", String(repo.stargazers_count ?? 0));
+    card.setAttribute("data-xray-role", "shadow-dom");
+    if (repo.description) {
+      card.setAttribute("description", repo.description);
+    }
+    li.appendChild(card);
+    reposList.appendChild(li);
+  });
+  drawRepoChart();
+}
+
+async function fetchRepos(useCacheFirst = false) {
   if (!reposStatus || !reposList) return;
+  let hasCached = false;
+  if (useCacheFirst) {
+    const cached = await readCachedRepos();
+    if (cached && cached.repos.length) {
+      hasCached = true;
+      lastFetchPayload = cached.repos;
+      renderReposList(cached.repos);
+      const ageSec = Math.max(0, Math.round((Date.now() - cached.savedAt) / 1000));
+      reposStatus.textContent = `Loaded ${cached.repos.length} cached repos (${ageSec}s old) · refreshing…`;
+      recordTrace(`idb: loaded ${cached.repos.length} cached repos`);
+    }
+  }
   const url = "https://api.github.com/users/nunopassos/repos?sort=updated&per_page=3";
-  reposStatus.textContent = "Fetching from GitHub API…";
+  if (!hasCached) {
+    reposStatus.textContent = "Fetching from GitHub API…";
+  }
   reposStatus.classList.add("is-loading");
   const started = performance.now();
   try {
@@ -263,28 +371,18 @@ async function fetchRepos() {
       updated_at
     }));
     withViewTransition("repos", () => {
-      reposList.innerHTML = "";
-      repos.forEach((repo, index) => {
-        const li = document.createElement("li");
-        li.style.animationDelay = `${index * 60}ms`;
-        const card = document.createElement("repo-card");
-        card.setAttribute("name", repo.name);
-        card.setAttribute("url", repo.html_url);
-        card.setAttribute("stars", String(repo.stargazers_count ?? 0));
-        card.setAttribute("data-xray-role", "shadow-dom");
-        if (repo.description) {
-          card.setAttribute("description", repo.description);
-        }
-        li.appendChild(card);
-        reposList.appendChild(li);
-      });
+      renderReposList(repos);
       reposStatus.textContent = `Loaded ${repos.length} repos (${ms}ms)`;
-      drawRepoChart();
     });
+    await writeCachedRepos(lastFetchPayload);
     recordTrace(`fetch(${res.status}) -> ${repos.length} repos in ${ms}ms`);
   } catch (err) {
-    lastFetchPayload = { error: err.message };
-    reposStatus.textContent = `Could not load repos (${err.message})`;
+    if (hasCached) {
+      reposStatus.textContent = `Showing cached repos (offline / ${err.message})`;
+    } else {
+      lastFetchPayload = { error: err.message };
+      reposStatus.textContent = `Could not load repos (${err.message})`;
+    }
     recordTrace(`fetch failed: ${err.message}`);
   } finally {
     reposStatus.classList.remove("is-loading");
@@ -317,6 +415,7 @@ function renderXray() {
       ["online / motion", `${navigator.onLine ? "online" : "offline"} / ${reducedMotion ? "reduced" : "full"}`],
       ["viewTransitions", typeof document.startViewTransition === "function" ? "supported" : "unsupported"],
       ["clipboard / share", `${navigator.clipboard ? "yes" : "no"} / ${typeof navigator.share === "function" ? "yes" : "no"}`],
+      ["indexedDB", idbStatus],
       ["DOM / Shadow", `${document.querySelectorAll("*").length} nodes / ${cardCount} <repo-card>`],
       ["cache storage", "checking…"]
     ];
@@ -466,7 +565,7 @@ if (new URLSearchParams(location.search).get("xray") === "on") {
   recordTrace("init: opened X-Ray from ?xray=on");
 }
 
-fetchRepos();
+fetchRepos(true);
 
 const canUseSw =
   location.protocol === "https:" ||
