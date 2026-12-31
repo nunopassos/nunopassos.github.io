@@ -46,6 +46,11 @@ const TECH_STACK = [
     decision: "Draws data-driven graphics directly from fetch() JSON with hover hit-testing and zero SVG DOM overhead."
   },
   {
+    name: "View Transitions API (startViewTransition)",
+    role: "Smooth cross-fades for theme changes, X-Ray panel, and repo refreshes",
+    decision: "Progressively enhances DOM updates and falls back cleanly when unsupported or reduced motion is preferred."
+  },
+  {
     name: "Fetch API (async/await)",
     role: "Live data from api.github.com/users/nunopassos/repos",
     decision: "Keeps content fresh at runtime with explicit status, timing, and error handling."
@@ -128,6 +133,16 @@ function recordTrace(entry) {
     trace.pop();
   }
   renderXray();
+}
+
+function withViewTransition(label, updateFn) {
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof document.startViewTransition === "function" && !reducedMotion) {
+    recordTrace(`viewTransition: ${label}`);
+    document.startViewTransition(() => updateFn());
+    return;
+  }
+  updateFn();
 }
 
 function getCurrentTheme() {
@@ -228,23 +243,25 @@ async function fetchRepos() {
       language,
       updated_at
     }));
-    reposList.innerHTML = "";
-    repos.forEach((repo, index) => {
-      const li = document.createElement("li");
-      li.style.animationDelay = `${index * 60}ms`;
-      const card = document.createElement("repo-card");
-      card.setAttribute("name", repo.name);
-      card.setAttribute("url", repo.html_url);
-      card.setAttribute("stars", String(repo.stargazers_count ?? 0));
-      card.setAttribute("data-xray-role", "shadow-dom");
-      if (repo.description) {
-        card.setAttribute("description", repo.description);
-      }
-      li.appendChild(card);
-      reposList.appendChild(li);
+    withViewTransition("repos", () => {
+      reposList.innerHTML = "";
+      repos.forEach((repo, index) => {
+        const li = document.createElement("li");
+        li.style.animationDelay = `${index * 60}ms`;
+        const card = document.createElement("repo-card");
+        card.setAttribute("name", repo.name);
+        card.setAttribute("url", repo.html_url);
+        card.setAttribute("stars", String(repo.stargazers_count ?? 0));
+        card.setAttribute("data-xray-role", "shadow-dom");
+        if (repo.description) {
+          card.setAttribute("description", repo.description);
+        }
+        li.appendChild(card);
+        reposList.appendChild(li);
+      });
+      reposStatus.textContent = `Loaded ${repos.length} repos (${ms}ms)`;
+      drawRepoChart();
     });
-    reposStatus.textContent = `Loaded ${repos.length} repos (${ms}ms)`;
-    drawRepoChart();
     recordTrace(`fetch(${res.status}) -> ${repos.length} repos in ${ms}ms`);
   } catch (err) {
     lastFetchPayload = { error: err.message };
@@ -279,6 +296,7 @@ function renderXray() {
       ["origin", location.origin === "null" ? "file://" : location.origin],
       ["viewport", `${window.innerWidth}x${window.innerHeight}px`],
       ["online / motion", `${navigator.onLine ? "online" : "offline"} / ${reducedMotion ? "reduced" : "full"}`],
+      ["viewTransitions", typeof document.startViewTransition === "function" ? "supported" : "unsupported"],
       ["DOM / Shadow", `${document.querySelectorAll("*").length} nodes / ${cardCount} <repo-card>`],
       ["cache storage", "checking…"]
     ];
@@ -350,7 +368,7 @@ if (themeToggle) {
   themeToggle.addEventListener("click", () => {
     const nextTheme = getCurrentTheme() === "dark" ? "light" : "dark";
     localStorage.setItem("theme", nextTheme);
-    applyTheme(nextTheme);
+    withViewTransition("theme", () => applyTheme(nextTheme));
     recordTrace(`click #theme-toggle -> set "${nextTheme}" & saved`);
   });
 }
@@ -358,7 +376,7 @@ if (themeToggle) {
 if (xrayToggle) {
   xrayToggle.addEventListener("click", () => {
     const nextXray = root.dataset.xray !== "on";
-    setXray(nextXray);
+    withViewTransition("xray", () => setXray(nextXray));
     recordTrace(`click #xray-toggle -> X-Ray ${nextXray ? "on" : "off"}`);
   });
 }
