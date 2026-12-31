@@ -58,15 +58,14 @@ a {
 }
 
 .repo-list {
-  padding-left: 1.25rem;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
 }
 
 .repo-list li {
   animation: fade-slide-in 0.3s ease both;
-}
-
-.repo-list li + li {
-  margin-top: 0.35rem;
 }
 
 .controls {
@@ -96,13 +95,13 @@ button:active {
 }
 
 :root[data-xray="on"] main,
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, a, button) {
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, a, button) {
   outline: 1px dashed var(--xray);
   outline-offset: 2px;
 }
 
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, a, button):hover,
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, a, button):focus-visible {
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, a, button):hover,
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, a, button):focus-visible {
   outline-style: solid;
   outline-width: 2px;
 }

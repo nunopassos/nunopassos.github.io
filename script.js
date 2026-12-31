@@ -19,6 +19,49 @@ let sourcesLoaded = false;
 let pinnedElement = null;
 let lastFetchPayload = null;
 
+class RepoCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  connectedCallback() {
+    const name = this.getAttribute("name") || "";
+    const url = this.getAttribute("url") || "#";
+    const desc = this.getAttribute("description") || "";
+    const stars = this.getAttribute("stars") || "0";
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host { display: block; }
+        .card {
+          padding: 0.65rem 0.85rem;
+          border: 1px solid var(--border);
+          border-radius: 6px;
+        }
+        .top {
+          display: flex;
+          justify-content: space-between;
+          gap: 0.5rem;
+          font-weight: 600;
+        }
+        a { color: inherit; }
+        .stars { color: var(--muted); font-weight: 400; font-size: 0.85em; }
+        p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9em; }
+      </style>
+      <article class="card">
+        <div class="top">
+          <a href="${url}">${name}</a>
+          <span class="stars">★ ${stars}</span>
+        </div>
+        ${desc ? `<p>${desc}</p>` : ""}
+      </article>
+    `;
+  }
+}
+
+customElements.define("repo-card", RepoCard);
+
 function recordTrace(entry) {
   trace.unshift(entry);
   if (trace.length > 5) {
@@ -83,7 +126,7 @@ function inspectElement(el, force = false) {
   if (root.dataset.xray !== "on" || !xrayInspect || !el) return;
   if (pinnedElement && !force) return;
   if (xrayPanel && xrayPanel.contains(el)) return;
-  const target = el.closest("main section, main header, main h1, main h2, main p, main ul, main li, main a, main button, main");
+  const target = el.closest("main repo-card, main section, main header, main h1, main h2, main p, main ul, main li, main a, main button, main");
   if (!target) return;
   const tag = target.tagName.toLowerCase();
   const id = target.id ? `#${target.id}` : "";
@@ -93,9 +136,10 @@ function inspectElement(el, force = false) {
   const trans = cs.transitionProperty !== "all" && cs.transitionProperty !== "none"
     ? cs.transitionProperty
     : "none";
+  const shadow = target.shadowRoot ? " | shadowRoot: open" : "";
   const pinLabel = target === pinnedElement ? " [pinned]" : "";
   xrayInspect.textContent =
-    `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}`;
+    `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}${shadow}`;
 }
 
 async function fetchRepos() {
@@ -122,13 +166,15 @@ async function fetchRepos() {
     repos.forEach((repo, index) => {
       const li = document.createElement("li");
       li.style.animationDelay = `${index * 60}ms`;
-      const link = document.createElement("a");
-      link.href = repo.html_url;
-      link.textContent = repo.name;
-      li.appendChild(link);
+      const card = document.createElement("repo-card");
+      card.setAttribute("name", repo.name);
+      card.setAttribute("url", repo.html_url);
+      card.setAttribute("stars", String(repo.stargazers_count ?? 0));
+      card.setAttribute("data-xray-role", "shadow-dom");
       if (repo.description) {
-        li.append(` — ${repo.description}`);
+        card.setAttribute("description", repo.description);
       }
+      li.appendChild(card);
       reposList.appendChild(li);
     });
     reposStatus.textContent = `Loaded ${repos.length} repos (${ms}ms)`;
@@ -225,7 +271,7 @@ document.addEventListener("focusin", (e) => inspectElement(e.target));
 document.addEventListener("click", (e) => {
   if (root.dataset.xray !== "on") return;
   if (e.target.closest("a, button, summary") || (xrayPanel && xrayPanel.contains(e.target))) return;
-  const target = e.target.closest("main section, main header, main h1, main h2, main p, main ul, main li, main");
+  const target = e.target.closest("main repo-card, main section, main header, main h1, main h2, main p, main ul, main li, main");
   if (!target) return;
   if (pinnedElement) {
     pinnedElement.removeAttribute("data-xray-pinned");
