@@ -276,9 +276,12 @@ function inspectElement(el, force = false) {
     `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}${shadow}${container}${canvasInfo}`;
 }
 
+let dbPromise = null;
+
 function openSiteDb() {
   if (!("indexedDB" in window)) return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve) => {
     try {
       const req = indexedDB.open("site-db", 1);
       req.onupgradeneeded = () => {
@@ -292,6 +295,7 @@ function openSiteDb() {
       resolve(null);
     }
   });
+  return dbPromise;
 }
 
 async function readCachedRepos() {
@@ -309,7 +313,7 @@ async function readCachedRepos() {
         if (val && Array.isArray(val.repos)) {
           const ageSec = Math.max(0, Math.round((Date.now() - val.savedAt) / 1000));
           idbStatus = `site-db/kv (${val.repos.length} repos, ${ageSec}s ago)`;
-          resolve(val);
+          resolve({ ...val, ageSec });
         } else {
           idbStatus = "site-db/kv (empty)";
           resolve(null);
@@ -373,8 +377,7 @@ async function fetchRepos(useCacheFirst = false) {
       hasCached = true;
       lastFetchPayload = cached.repos;
       renderReposList(cached.repos);
-      const ageSec = Math.max(0, Math.round((Date.now() - cached.savedAt) / 1000));
-      reposStatus.textContent = `Loaded ${cached.repos.length} cached repos (${ageSec}s old) · refreshing…`;
+      reposStatus.textContent = `Loaded ${cached.repos.length} cached repos (${cached.ageSec}s old) · refreshing…`;
       recordTrace(`idb: loaded ${cached.repos.length} cached repos`);
     }
   }
@@ -419,27 +422,36 @@ async function fetchRepos(useCacheFirst = false) {
   }
 }
 
+function renderDefinitionList(container, entries) {
+  container.textContent = "";
+  entries.forEach(([k, v, attr]) => {
+    const dt = document.createElement("dt");
+    dt.textContent = k;
+    const dd = document.createElement("dd");
+    dd.textContent = v;
+    if (attr) dd.dataset.meta = attr;
+    container.append(dt, dd);
+  });
+}
+
 function renderXray() {
   if (root.dataset.xray !== "on") {
     return;
   }
   if (xrayState) {
     const styles = getComputedStyle(root);
-    const entries = [
+    renderDefinitionList(xrayState, [
       ["data-theme", root.dataset.theme || "unset"],
       ["localStorage.theme", localStorage.getItem("theme") || "none"],
       ["serviceWorker", swStatus],
       ["--bg", styles.getPropertyValue("--bg").trim()],
       ["--fg", styles.getPropertyValue("--fg").trim()]
-    ];
-    xrayState.innerHTML = entries
-      .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
-      .join("");
+    ]);
   }
   if (xrayMeta) {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cardCount = document.querySelectorAll("repo-card").length;
-    const metaEntries = [
+    renderDefinitionList(xrayMeta, [
       ["origin", location.origin === "null" ? "file://" : location.origin],
       ["viewport", `${window.innerWidth}x${window.innerHeight}px`],
       ["online / motion", `${navigator.onLine ? "online" : "offline"} / ${reducedMotion ? "reduced" : "full"}`],
@@ -447,11 +459,9 @@ function renderXray() {
       ["clipboard / share", `${navigator.clipboard ? "yes" : "no"} / ${typeof navigator.share === "function" ? "yes" : "no"}`],
       ["indexedDB", idbStatus],
       ["DOM / Shadow", `${document.querySelectorAll("*").length} nodes / ${cardCount} <repo-card>`],
-      ["cache storage", "checking…"]
-    ];
-    xrayMeta.innerHTML = metaEntries
-      .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
-      .join("");
+      ["cache storage", "checking…", "cache"]
+    ]);
+    const cacheDd = xrayMeta.querySelector('[data-meta="cache"]');
     if ("caches" in window) {
       caches.keys().then(async (keys) => {
         const details = await Promise.all(
@@ -461,21 +471,23 @@ function renderXray() {
             return `${key} (${reqs.length} assets)`;
           })
         );
-        const lastDd = xrayMeta.querySelector("dd:last-of-type");
-        if (lastDd) {
-          lastDd.textContent = details.length ? details.join(", ") : "empty";
+        if (cacheDd && cacheDd.isConnected) {
+          cacheDd.textContent = details.length ? details.join(", ") : "empty";
         }
       }).catch(() => {
-        const lastDd = xrayMeta.querySelector("dd:last-of-type");
-        if (lastDd) lastDd.textContent = "unavailable";
+        if (cacheDd && cacheDd.isConnected) cacheDd.textContent = "unavailable";
       });
-    } else {
-      const lastDd = xrayMeta.querySelector("dd:last-of-type");
-      if (lastDd) lastDd.textContent = "unsupported";
+    } else if (cacheDd) {
+      cacheDd.textContent = "unsupported";
     }
   }
   if (xrayLog) {
-    xrayLog.innerHTML = trace.map((item) => `<li>${item}</li>`).join("");
+    xrayLog.textContent = "";
+    trace.forEach((item) => {
+      const li = document.createElement("li");
+      li.textContent = item;
+      xrayLog.appendChild(li);
+    });
   }
   if (xrayJson && lastFetchPayload) {
     xrayJson.textContent = JSON.stringify(lastFetchPayload, null, 2);

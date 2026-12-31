@@ -107,13 +107,6 @@ a {
   }
 }
 
-.docs-list {
-  margin: 0;
-  padding-left: 1.25rem;
-  display: grid;
-  gap: 0.4rem;
-}
-
 .is-loading {
   animation: pulse 1.2s ease-in-out infinite;
 }
