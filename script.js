@@ -127,14 +127,26 @@ class RepoCard extends HTMLElement {
         .stars { color: var(--muted); font-weight: 400; font-size: 0.85em; }
         p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9em; }
       </style>
-      <article class="card">
-        <div class="top">
-          <a href="${url}">${name}</a>
-          <span class="stars">★ ${stars}</span>
-        </div>
-        ${desc ? `<p>${desc}</p>` : ""}
-      </article>
     `;
+
+    const card = document.createElement("article");
+    card.className = "card";
+    const top = document.createElement("div");
+    top.className = "top";
+    const link = document.createElement("a");
+    link.href = url.startsWith("https://") ? url : "#";
+    link.textContent = name;
+    const starsEl = document.createElement("span");
+    starsEl.className = "stars";
+    starsEl.textContent = `★ ${stars}`;
+    top.append(link, starsEl);
+    card.appendChild(top);
+    if (desc) {
+      const p = document.createElement("p");
+      p.textContent = desc;
+      card.appendChild(p);
+    }
+    this.shadowRoot.appendChild(card);
   }
 }
 
@@ -224,11 +236,14 @@ async function loadSources() {
   ]);
 }
 
+const XRAY_INSPECT_SELECTOR =
+  "main repo-card, main canvas, main section, main header, main h1, main h2, main h3, main p, main ul, main li, main dl, main details, main summary, main a, main button, main";
+
 function inspectElement(el, force = false) {
   if (root.dataset.xray !== "on" || !xrayInspect || !el) return;
   if (pinnedElement && !force) return;
   if (xrayPanel && xrayPanel.contains(el)) return;
-  const target = el.closest("main repo-card, main canvas, main section, main header, main h1, main h2, main p, main ul, main li, main a, main button, main");
+  const target = el.closest(XRAY_INSPECT_SELECTOR);
   if (!target) return;
   const tag = target.tagName.toLowerCase();
   const id = target.id ? `#${target.id}` : "";
@@ -592,7 +607,7 @@ document.addEventListener("focusin", (e) => inspectElement(e.target));
 document.addEventListener("click", (e) => {
   if (root.dataset.xray !== "on") return;
   if (e.target.closest("a, button, summary") || (xrayPanel && xrayPanel.contains(e.target))) return;
-  const target = e.target.closest("main repo-card, main canvas, main section, main header, main h1, main h2, main p, main ul, main li, main");
+  const target = e.target.closest(XRAY_INSPECT_SELECTOR);
   if (!target) return;
   if (pinnedElement) {
     pinnedElement.removeAttribute("data-xray-pinned");
