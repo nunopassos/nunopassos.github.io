@@ -68,6 +68,15 @@ a {
   animation: fade-slide-in 0.3s ease both;
 }
 
+.repo-chart {
+  display: block;
+  width: 100%;
+  height: 150px;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -95,13 +104,13 @@ button:active {
 }
 
 :root[data-xray="on"] main,
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, a, button) {
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, canvas, a, button) {
   outline: 1px dashed var(--xray);
   outline-offset: 2px;
 }
 
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, a, button):hover,
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, a, button):focus-visible {
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, canvas, a, button):hover,
+:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, canvas, a, button):focus-visible {
   outline-style: solid;
   outline-width: 2px;
 }

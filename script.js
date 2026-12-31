@@ -16,6 +16,7 @@ const xrayReplay = document.getElementById("xray-replay");
 const reposRefresh = document.getElementById("repos-refresh");
 const reposStatus = document.getElementById("repos-status");
 const reposList = document.getElementById("repos-list");
+const repoChart = document.getElementById("repo-chart");
 
 const trace = [];
 let sourcesLoaded = false;
@@ -38,6 +39,11 @@ const TECH_STACK = [
     name: "Web Components (<repo-card> + Shadow DOM)",
     role: "Encapsulated repo cards with scoped <style> in attachShadow({ mode: 'open' })",
     decision: "Isolates card styles natively in the browser without a component framework."
+  },
+  {
+    name: "HTML5 Canvas (2D Context)",
+    role: "HiDPI-scaled bar chart visualizing live GitHub repo sizes (KB) & languages",
+    decision: "Draws data-driven graphics directly from fetch() JSON with hover hit-testing and zero SVG DOM overhead."
   },
   {
     name: "Fetch API (async/await)",
@@ -140,6 +146,7 @@ function applyTheme(theme) {
     themeToggle.textContent = `Switch to ${next} mode`;
     themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
   }
+  drawRepoChart();
   renderXray();
 }
 
@@ -181,7 +188,7 @@ function inspectElement(el, force = false) {
   if (root.dataset.xray !== "on" || !xrayInspect || !el) return;
   if (pinnedElement && !force) return;
   if (xrayPanel && xrayPanel.contains(el)) return;
-  const target = el.closest("main repo-card, main section, main header, main h1, main h2, main p, main ul, main li, main a, main button, main");
+  const target = el.closest("main repo-card, main canvas, main section, main header, main h1, main h2, main p, main ul, main li, main a, main button, main");
   if (!target) return;
   const tag = target.tagName.toLowerCase();
   const id = target.id ? `#${target.id}` : "";
@@ -193,9 +200,10 @@ function inspectElement(el, force = false) {
     : "none";
   const shadow = target.shadowRoot ? " | shadowRoot: open" : "";
   const container = cs.containerType && cs.containerType !== "normal" ? ` | container: ${cs.containerType}` : "";
+  const canvasInfo = tag === "canvas" ? ` | context: 2d (${target.width}x${target.height})` : "";
   const pinLabel = target === pinnedElement ? " [pinned]" : "";
   xrayInspect.textContent =
-    `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}${shadow}${container}`;
+    `<${tag}${id}>${pinLabel} | ${Math.round(rect.width)}x${Math.round(rect.height)}px | font: ${cs.fontSize} | anim: ${anim} | transition: ${trans}${shadow}${container}${canvasInfo}`;
 }
 
 async function fetchRepos() {
@@ -211,11 +219,13 @@ async function fetchRepos() {
       throw new Error(`HTTP ${res.status}`);
     }
     const repos = await res.json();
-    lastFetchPayload = repos.map(({ name, description, html_url, stargazers_count, updated_at }) => ({
+    lastFetchPayload = repos.map(({ name, description, html_url, stargazers_count, size, language, updated_at }) => ({
       name,
       description,
       html_url,
       stargazers_count,
+      size,
+      language,
       updated_at
     }));
     reposList.innerHTML = "";
@@ -234,6 +244,7 @@ async function fetchRepos() {
       reposList.appendChild(li);
     });
     reposStatus.textContent = `Loaded ${repos.length} repos (${ms}ms)`;
+    drawRepoChart();
     recordTrace(`fetch(${res.status}) -> ${repos.length} repos in ${ms}ms`);
   } catch (err) {
     lastFetchPayload = { error: err.message };
@@ -396,7 +407,7 @@ document.addEventListener("focusin", (e) => inspectElement(e.target));
 document.addEventListener("click", (e) => {
   if (root.dataset.xray !== "on") return;
   if (e.target.closest("a, button, summary") || (xrayPanel && xrayPanel.contains(e.target))) return;
-  const target = e.target.closest("main repo-card, main section, main header, main h1, main h2, main p, main ul, main li, main");
+  const target = e.target.closest("main repo-card, main canvas, main section, main header, main h1, main h2, main p, main ul, main li, main");
   if (!target) return;
   if (pinnedElement) {
     pinnedElement.removeAttribute("data-xray-pinned");
@@ -407,3 +418,84 @@ document.addEventListener("click", (e) => {
     inspectElement(pinnedElement, true);
   }
 });
+
+let hoveredBar = -1;
+
+function drawRepoChart() {
+  if (!repoChart) return;
+  const ctx = repoChart.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const rect = repoChart.getBoundingClientRect();
+  const w = rect.width || 600;
+  const h = rect.height || 150;
+  if (rect.width && rect.height) {
+    repoChart.width = Math.round(w * dpr);
+    repoChart.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  const cs = getComputedStyle(root);
+  const fg = cs.getPropertyValue("--fg").trim() || "#222";
+  const muted = cs.getPropertyValue("--muted").trim() || "#666";
+  const border = cs.getPropertyValue("--border").trim() || "#ddd";
+  const accent = cs.getPropertyValue("--xray").trim() || "#0969da";
+
+  ctx.clearRect(0, 0, w, h);
+  if (!Array.isArray(lastFetchPayload) || !lastFetchPayload.length) {
+    ctx.fillStyle = muted;
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("Waiting for repository data…", 14, h / 2);
+    return;
+  }
+
+  const maxSize = Math.max(...lastFetchPayload.map((r) => r.size || 1), 1);
+  const padX = 14;
+  const padY = 14;
+  const rowHeight = (h - padY * 2) / lastFetchPayload.length;
+
+  lastFetchPayload.forEach((repo, i) => {
+    const y = padY + i * rowHeight;
+    const isHover = i === hoveredBar;
+    const barY = y + 20;
+    const barH = Math.max(8, rowHeight - 28);
+    const barMaxW = w - padX * 2;
+    const barW = Math.max(6, ((repo.size || 0) / maxSize) * barMaxW);
+
+    ctx.fillStyle = isHover ? accent : fg;
+    ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
+    const meta = `${repo.size ?? 0} KB${repo.language ? ` · ${repo.language}` : ""}`;
+    ctx.fillText(repo.name, padX, y + 14);
+    ctx.fillStyle = muted;
+    const metaW = ctx.measureText(meta).width;
+    ctx.fillText(meta, w - padX - metaW, y + 14);
+
+    ctx.fillStyle = border;
+    ctx.fillRect(padX, barY, barMaxW, barH);
+    ctx.fillStyle = isHover ? accent : muted;
+    ctx.fillRect(padX, barY, barW, barH);
+  });
+}
+
+if (repoChart) {
+  repoChart.addEventListener("pointermove", (e) => {
+    if (!Array.isArray(lastFetchPayload) || !lastFetchPayload.length) return;
+    const rect = repoChart.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    const padY = 14;
+    const rowHeight = (rect.height - padY * 2) / lastFetchPayload.length;
+    const next = Math.floor((y - padY) / rowHeight);
+    const clamped = next >= 0 && next < lastFetchPayload.length ? next : -1;
+    if (clamped !== hoveredBar) {
+      hoveredBar = clamped;
+      drawRepoChart();
+    }
+  });
+  repoChart.addEventListener("pointerleave", () => {
+    if (hoveredBar !== -1) {
+      hoveredBar = -1;
+      drawRepoChart();
+    }
+  });
+  window.addEventListener("resize", () => drawRepoChart());
+  drawRepoChart();
+}

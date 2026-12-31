@@ -19,13 +19,14 @@
     </header>
     <p><a href="https://github.com/nunopassos">GitHub</a></p>
     <h2>About this site</h2>
-    <p>Built with HTML, CSS (custom properties, transitions, <code>@keyframes</code> animations, and <code>@container</code> queries), and vanilla JavaScript (Web Components with Shadow DOM, <code>fetch()</code> against the GitHub API, <code>localStorage</code>, a Service Worker &amp; Web App Manifest for offline support, and an interactive X-Ray Inspector), hosted on GitHub Pages with no framework or build step.</p>
+    <p>Built with HTML, CSS (custom properties, transitions, <code>@keyframes</code> animations, and <code>@container</code> queries), and vanilla JavaScript (Web Components with Shadow DOM, HTML5 Canvas 2D graphics, <code>fetch()</code> against the GitHub API, <code>localStorage</code>, a Service Worker &amp; Web App Manifest for offline support, and an interactive X-Ray Inspector), hosted on GitHub Pages with no framework or build step.</p>
     <section aria-labelledby="repos-heading">
       <div class="section-header">
         <h2 id="repos-heading">Recent GitHub repos</h2>
         <button id="repos-refresh" type="button" data-xray-role="fetch()">Refresh</button>
       </div>
       <p class="muted" id="repos-status">Loading…</p>
+      <canvas id="repo-chart" class="repo-chart" width="600" height="150" data-xray-role="canvas-2d" aria-label="Repository sizes in kilobytes"></canvas>
       <ul class="repo-list" id="repos-list" data-xray-role="animate"></ul>
     </section>
     <aside id="xray-panel" class="xray-panel" hidden>
