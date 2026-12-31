@@ -12,7 +12,9 @@ const xrayCss = document.getElementById("xray-css");
 const xrayJs = document.getElementById("xray-js");
 const xraySw = document.getElementById("xray-sw");
 const xrayJson = document.getElementById("xray-json");
+const xrayCopyJson = document.getElementById("xray-copy-json");
 const xrayReplay = document.getElementById("xray-replay");
+const shareBtn = document.getElementById("share-btn");
 const reposRefresh = document.getElementById("repos-refresh");
 const reposStatus = document.getElementById("repos-status");
 const reposList = document.getElementById("repos-list");
@@ -49,6 +51,11 @@ const TECH_STACK = [
     name: "View Transitions API (startViewTransition)",
     role: "Smooth cross-fades for theme changes, X-Ray panel, and repo refreshes",
     decision: "Progressively enhances DOM updates and falls back cleanly when unsupported or reduced motion is preferred."
+  },
+  {
+    name: "Browser APIs (Clipboard, Web Share & URLSearchParams)",
+    role: "Copies JSON/links, invokes native share sheets, and syncs ?xray=on in the URL",
+    decision: "Uses native browser capabilities with clipboard fallback and history.replaceState for shareable state."
   },
   {
     name: "Fetch API (async/await)",
@@ -174,6 +181,18 @@ function setXray(enabled) {
   if (xrayPanel) {
     xrayPanel.hidden = !enabled;
   }
+  const params = new URLSearchParams(location.search);
+  if (enabled) params.set("xray", "on");
+  else params.delete("xray");
+  const query = params.toString();
+  const nextUrl = `${location.pathname}${query ? `?${query}` : ""}${location.hash}`;
+  if (`${location.pathname}${location.search}${location.hash}` !== nextUrl) {
+    try {
+      history.replaceState(null, "", nextUrl);
+    } catch {
+      // Ignore history restrictions on non-HTTP origins
+    }
+  }
   if (enabled && !sourcesLoaded) {
     loadSources();
   }
@@ -297,6 +316,7 @@ function renderXray() {
       ["viewport", `${window.innerWidth}x${window.innerHeight}px`],
       ["online / motion", `${navigator.onLine ? "online" : "offline"} / ${reducedMotion ? "reduced" : "full"}`],
       ["viewTransitions", typeof document.startViewTransition === "function" ? "supported" : "unsupported"],
+      ["clipboard / share", `${navigator.clipboard ? "yes" : "no"} / ${typeof navigator.share === "function" ? "yes" : "no"}`],
       ["DOM / Shadow", `${document.querySelectorAll("*").length} nodes / ${cardCount} <repo-card>`],
       ["cache storage", "checking…"]
     ];
@@ -396,6 +416,54 @@ if (xrayReplay) {
     });
     recordTrace("replay -> restarted list animations");
   });
+}
+
+async function copyText(text, button, label) {
+  if (!navigator.clipboard) {
+    recordTrace(`${label}: clipboard unavailable`);
+    return false;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    if (button) {
+      const original = button.textContent;
+      button.textContent = "Copied!";
+      setTimeout(() => { button.textContent = original; }, 1500);
+    }
+    recordTrace(`clipboard.writeText -> copied ${label}`);
+    return true;
+  } catch (err) {
+    recordTrace(`clipboard failed: ${err.message}`);
+    return false;
+  }
+}
+
+if (shareBtn) {
+  shareBtn.addEventListener("click", async () => {
+    const shareUrl = location.href;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: document.title, url: shareUrl });
+        recordTrace("navigator.share -> shared URL");
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+      }
+    }
+    await copyText(shareUrl, shareBtn, "URL");
+  });
+}
+
+if (xrayCopyJson) {
+  xrayCopyJson.addEventListener("click", () => {
+    const text = lastFetchPayload ? JSON.stringify(lastFetchPayload, null, 2) : "No fetch response yet.";
+    copyText(text, xrayCopyJson, "JSON");
+  });
+}
+
+if (new URLSearchParams(location.search).get("xray") === "on") {
+  setXray(true);
+  recordTrace("init: opened X-Ray from ?xray=on");
 }
 
 fetchRepos();

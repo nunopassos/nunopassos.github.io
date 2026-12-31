@@ -15,11 +15,36 @@
       <div class="controls">
         <button id="theme-toggle" type="button" data-xray-role="theme">Toggle theme</button>
         <button id="xray-toggle" type="button" aria-pressed="false">X-Ray: off</button>
+        <button id="share-btn" type="button" data-xray-role="share/clip">Share</button>
       </div>
     </header>
     <p><a href="https://github.com/nunopassos">GitHub</a></p>
-    <h2>About this site</h2>
-    <p>Built with HTML, CSS (custom properties, transitions, <code>@keyframes</code> animations, and <code>@container</code> queries), and vanilla JavaScript (Web Components with Shadow DOM, HTML5 Canvas 2D graphics, View Transitions API, <code>fetch()</code> against the GitHub API, <code>localStorage</code>, a Service Worker &amp; Web App Manifest for offline support, and an interactive X-Ray Inspector), hosted on GitHub Pages with no framework or build step.</p>
+    <section aria-labelledby="about-heading" class="about-section">
+      <h2 id="about-heading">About &amp; Docs</h2>
+      <p>A zero-build, dependency-free personal site on GitHub Pages used as a live sandbox for core web platform standards. Every feature runs natively in the browser with no bundler, framework, or build step.</p>
+
+      <h3>Architecture</h3>
+      <dl class="docs-grid">
+        <dt><code>index.html</code></dt>
+        <dd>Semantic HTML5 landmarks (<code>&lt;main&gt;</code>, <code>&lt;header&gt;</code>, <code>&lt;section&gt;</code>, <code>&lt;aside&gt;</code>) and the X-Ray Inspector shell.</dd>
+        <dt><code>styles.css</code></dt>
+        <dd>CSS custom properties for light/dark themes, <code>@keyframes</code> motion, <code>prefers-reduced-motion</code>, X-Ray outlines, and View Transitions.</dd>
+        <dt><code>script.js</code></dt>
+        <dd>Vanilla ES logic: <code>&lt;repo-card&gt;</code> Web Component, GitHub API <code>fetch()</code>, Canvas 2D chart, Share/Clipboard/URL APIs, and X-Ray telemetry.</dd>
+        <dt><code>sw.js</code> &amp; <code>manifest.webmanifest</code></dt>
+        <dd>Network-first Service Worker (<code>site-v1</code>) for offline shell caching and installable PWA metadata.</dd>
+      </dl>
+
+      <h3>Implemented Web Standards</h3>
+      <ul class="docs-list">
+        <li><strong>UI &amp; Components:</strong> Custom element <code>&lt;repo-card&gt;</code> with open Shadow DOM and <code>@container</code> queries so cards adapt to their own width.</li>
+        <li><strong>Graphics &amp; Motion:</strong> HiDPI-scaled HTML5 <code>&lt;canvas&gt;</code> bar chart with hover hit-testing, plus View Transitions API cross-fades.</li>
+        <li><strong>Data &amp; Persistence:</strong> Live <code>fetch()</code> from the GitHub REST API and <code>localStorage</code> theme persistence.</li>
+        <li><strong>Browser &amp; URL APIs:</strong> <code>navigator.share()</code> with Clipboard API fallback, plus <code>URLSearchParams</code> + <code>history.replaceState()</code> for shareable <code>?xray=on</code> state.</li>
+      </ul>
+
+      <p class="muted">Tip: Toggle <strong>X-Ray</strong> above to inspect live DOM nodes, computed CSS variables, metadata, technology decisions, and source code.</p>
+    </section>
     <section aria-labelledby="repos-heading">
       <div class="section-header">
         <h2 id="repos-heading">Recent GitHub repos</h2>
@@ -32,7 +57,10 @@
     <aside id="xray-panel" class="xray-panel" hidden>
       <div class="xray-header">
         <h3>X-Ray Inspector</h3>
-        <button id="xray-replay" type="button">Replay animations</button>
+        <div class="controls">
+          <button id="xray-copy-json" type="button">Copy JSON</button>
+          <button id="xray-replay" type="button">Replay animations</button>
+        </div>
       </div>
       <dl class="xray-state" id="xray-state"></dl>
       <h4>Metadata &amp; environment</h4>

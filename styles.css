@@ -53,6 +53,49 @@ a {
   color: var(--muted);
 }
 
+.about-section h3 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.docs-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.45rem 1rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.docs-grid dt {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.docs-grid dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 520px) {
+  .docs-grid {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+
+  .docs-grid dd {
+    margin-bottom: 0.45rem;
+  }
+}
+
+.docs-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
 .is-loading {
   animation: pulse 1.2s ease-in-out infinite;
 }
@@ -104,13 +147,13 @@ button:active {
 }
 
 :root[data-xray="on"] main,
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, canvas, a, button) {
+:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button) {
   outline: 1px dashed var(--xray);
   outline-offset: 2px;
 }
 
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, canvas, a, button):hover,
-:root[data-xray="on"] main :is(section, header, h1, h2, p, ul, li, repo-card, canvas, a, button):focus-visible {
+:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button):hover,
+:root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button):focus-visible {
   outline-style: solid;
   outline-width: 2px;
 }
