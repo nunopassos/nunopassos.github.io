@@ -555,9 +555,14 @@ async function copyText(text, button, label) {
   try {
     await navigator.clipboard.writeText(text);
     if (button) {
-      const original = button.textContent;
+      if (!button.dataset.label) {
+        button.dataset.label = button.textContent;
+      }
+      clearTimeout(button._copyTimer);
       button.textContent = "Copied!";
-      setTimeout(() => { button.textContent = original; }, 1500);
+      button._copyTimer = setTimeout(() => {
+        button.textContent = button.dataset.label;
+      }, 1500);
     }
     recordTrace(`clipboard.writeText -> copied ${label}`);
     return true;
