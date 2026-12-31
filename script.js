@@ -8,6 +8,7 @@ const xrayLog = document.getElementById("xray-log");
 const xrayHtml = document.getElementById("xray-html");
 const xrayCss = document.getElementById("xray-css");
 const xrayJs = document.getElementById("xray-js");
+const xraySw = document.getElementById("xray-sw");
 const xrayJson = document.getElementById("xray-json");
 const xrayReplay = document.getElementById("xray-replay");
 const reposRefresh = document.getElementById("repos-refresh");
@@ -18,6 +19,7 @@ const trace = [];
 let sourcesLoaded = false;
 let pinnedElement = null;
 let lastFetchPayload = null;
+let swStatus = "not checked";
 
 class RepoCard extends HTMLElement {
   constructor() {
@@ -118,7 +120,8 @@ async function loadSources() {
   };
   await Promise.all([
     loadText("styles.css", xrayCss, "/* Open over http(s) to load styles.css */"),
-    loadText("script.js", xrayJs, "// Open over http(s) to load script.js")
+    loadText("script.js", xrayJs, "// Open over http(s) to load script.js"),
+    loadText("sw.js", xraySw, "// Open over http(s) to load sw.js")
   ]);
 }
 
@@ -197,6 +200,7 @@ function renderXray() {
     const entries = [
       ["data-theme", root.dataset.theme || "unset"],
       ["localStorage.theme", localStorage.getItem("theme") || "none"],
+      ["serviceWorker", swStatus],
       ["--bg", styles.getPropertyValue("--bg").trim()],
       ["--fg", styles.getPropertyValue("--fg").trim()]
     ];
@@ -265,6 +269,26 @@ if (xrayReplay) {
 }
 
 fetchRepos();
+
+const canUseSw =
+  location.protocol === "https:" ||
+  (location.protocol === "http:" &&
+    (location.hostname === "localhost" || location.hostname === "127.0.0.1"));
+
+if ("serviceWorker" in navigator && canUseSw) {
+  navigator.serviceWorker.register("sw.js").then(
+    (reg) => {
+      swStatus = `registered (${reg.scope})`;
+      recordTrace("sw: registered sw.js");
+    },
+    (err) => {
+      swStatus = `failed (${err.message})`;
+      recordTrace(`sw failed: ${err.message}`);
+    }
+  );
+} else {
+  swStatus = location.protocol === "file:" ? "inactive (needs http/https)" : "unsupported";
+}
 
 document.addEventListener("mouseover", (e) => inspectElement(e.target));
 document.addEventListener("focusin", (e) => inspectElement(e.target));
