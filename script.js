@@ -26,6 +26,7 @@ let pinnedElement = null;
 let lastFetchPayload = null;
 let swStatus = "not checked";
 let idbStatus = "indexedDB" in window ? "checking…" : "unsupported";
+const visibleSections = new Set();
 
 const TECH_STACK = [
   {
@@ -93,6 +94,12 @@ const TECH_STACK = [
     role: "Measures real navigation timing (TTFB, DOM ready) and same-origin transfer size",
     decision: "Proves the site's zero-build, lightweight footprint directly in X-Ray with zero external analytics.",
     how: "getPerformanceSummary() reads performance.getEntriesByType('navigation' | 'resource')."
+  },
+  {
+    name: "Observers (ResizeObserver & IntersectionObserver)",
+    role: "Redraws the Canvas chart on container resize and tracks visible landmark sections",
+    decision: "Avoids layout-thrashing scroll/resize polling by reacting only when geometry or visibility changes.",
+    how: "ResizeObserver watches #repo-chart; IntersectionObserver tracks <section> landmarks for X-Ray."
   },
   {
     name: "GitHub Pages",
@@ -489,6 +496,7 @@ function renderXray() {
       ["clipboard / share", `${navigator.clipboard ? "yes" : "no"} / ${typeof navigator.share === "function" ? "yes" : "no"}`],
       ["indexedDB", idbStatus],
       ["performance", getPerformanceSummary()],
+      ["in view", visibleSections.size ? Array.from(visibleSections).join(", ") : "none"],
       ["DOM / Shadow", `${document.querySelectorAll("*").length} nodes / ${cardCount} <repo-card>`],
       ["cache storage", "checking…", "cache"]
     ]);
@@ -775,6 +783,32 @@ if (repoChart) {
       drawRepoChart();
     }
   });
-  window.addEventListener("resize", () => drawRepoChart());
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => drawRepoChart()).observe(repoChart);
+  } else {
+    window.addEventListener("resize", () => drawRepoChart());
+  }
   drawRepoChart();
+}
+
+if (typeof IntersectionObserver === "function") {
+  const sectionObserver = new IntersectionObserver((entries) => {
+    let changed = false;
+    entries.forEach((entry) => {
+      const heading = entry.target.querySelector("h2")?.textContent?.trim();
+      if (!heading) return;
+      if (entry.isIntersecting && !visibleSections.has(heading)) {
+        visibleSections.add(heading);
+        changed = true;
+      } else if (!entry.isIntersecting && visibleSections.has(heading)) {
+        visibleSections.delete(heading);
+        changed = true;
+      }
+    });
+    if (changed) renderXray();
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll("main > section[aria-labelledby]").forEach((section) => {
+    sectionObserver.observe(section);
+  });
 }
