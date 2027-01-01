@@ -30,6 +30,23 @@ let swStatus = "not checked";
 let idbStatus = "indexedDB" in window ? "checking…" : "unsupported";
 let hashSummary = "crypto" in window && crypto.subtle ? "computing…" : "requires https";
 const visibleSections = new Set();
+let syncChannel = null;
+try {
+  if (typeof BroadcastChannel === "function") {
+    syncChannel = new BroadcastChannel("site-sync");
+  }
+} catch {
+  syncChannel = null;
+}
+
+function broadcastSync(type, value) {
+  if (!syncChannel) return;
+  try {
+    syncChannel.postMessage({ type, value });
+  } catch {
+    // Ignore channel errors
+  }
+}
 
 const numberFormatter = new Intl.NumberFormat();
 const relativeTimeFormatter =
@@ -149,6 +166,12 @@ const TECH_STACK = [
     role: "Computes live SHA-256 fingerprints of loaded assets in X-Ray Metadata",
     decision: "Provides native cryptographic hashing via SubtleCrypto + TextEncoder with zero crypto libraries.",
     how: "sha256Short() digests fetched styles.css, script.js, and sw.js (or live DOM on file://)."
+  },
+  {
+    name: "BroadcastChannel API",
+    role: "Syncs light/dark theme and X-Ray state live across open tabs of this origin",
+    decision: "Enables instant cross-tab state synchronization natively with zero polling or backend.",
+    how: "new BroadcastChannel('site-sync') posts and listens for theme and xray state messages."
   },
   {
     name: "GitHub Pages",
@@ -577,6 +600,7 @@ function renderXray() {
       ["online / motion", `${navigator.onLine ? "online" : "offline"} / ${reducedMotion ? "reduced" : "full"}`],
       ["viewTransitions", typeof document.startViewTransition === "function" ? "supported" : "unsupported"],
       ["clipboard / share", `${navigator.clipboard ? "yes" : "no"} / ${typeof navigator.share === "function" ? "yes" : "no"}`],
+      ["broadcast", syncChannel ? "site-sync" : "unsupported"],
       ["indexedDB", idbStatus],
       ["sha256", hashSummary],
       ["performance", getPerformanceSummary()],
@@ -641,6 +665,7 @@ if (themeToggle) {
     const nextTheme = getCurrentTheme() === "dark" ? "light" : "dark";
     localStorage.setItem("theme", nextTheme);
     withViewTransition("theme", () => applyTheme(nextTheme));
+    broadcastSync("theme", nextTheme);
     recordTrace(`click #theme-toggle -> set "${nextTheme}" & saved`);
   });
 }
@@ -649,7 +674,21 @@ if (xrayToggle) {
   xrayToggle.addEventListener("click", () => {
     const nextXray = root.dataset.xray !== "on";
     withViewTransition("xray", () => setXray(nextXray));
+    broadcastSync("xray", nextXray);
     recordTrace(`click #xray-toggle -> X-Ray ${nextXray ? "on" : "off"}`);
+  });
+}
+
+if (syncChannel) {
+  syncChannel.addEventListener("message", ({ data }) => {
+    if (!data || typeof data !== "object") return;
+    if (data.type === "theme" && (data.value === "light" || data.value === "dark")) {
+      withViewTransition("theme-sync", () => applyTheme(data.value));
+      recordTrace(`broadcast: theme -> "${data.value}"`);
+    } else if (data.type === "xray" && typeof data.value === "boolean") {
+      withViewTransition("xray-sync", () => setXray(data.value));
+      recordTrace(`broadcast: xray -> ${data.value ? "on" : "off"}`);
+    }
   });
 }
 
