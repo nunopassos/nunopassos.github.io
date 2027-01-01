@@ -28,6 +28,7 @@ let pinnedElement = null;
 let lastFetchPayload = null;
 let swStatus = "not checked";
 let idbStatus = "indexedDB" in window ? "checking…" : "unsupported";
+let hashSummary = "crypto" in window && crypto.subtle ? "computing…" : "requires https";
 const visibleSections = new Set();
 
 const numberFormatter = new Intl.NumberFormat();
@@ -142,6 +143,12 @@ const TECH_STACK = [
     role: "Locale-aware relative timestamps on <repo-card> and formatted numbers on the chart",
     decision: "Formats dates and numbers in the visitor's own locale natively without shipping date libraries.",
     how: "formatRelativeTime() uses Intl.RelativeTimeFormat; Intl.NumberFormat formats counts and KB sizes."
+  },
+  {
+    name: "Web Crypto API (crypto.subtle)",
+    role: "Computes live SHA-256 fingerprints of loaded assets in X-Ray Metadata",
+    decision: "Provides native cryptographic hashing via SubtleCrypto + TextEncoder with zero crypto libraries.",
+    how: "sha256Short() digests fetched styles.css, script.js, and sw.js (or live DOM on file://)."
   },
   {
     name: "GitHub Pages",
@@ -296,14 +303,28 @@ function setXray(enabled) {
   renderXray();
 }
 
+async function sha256Short(text) {
+  if (!("crypto" in window) || !crypto.subtle) return null;
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .slice(0, 4)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 async function loadSources() {
   sourcesLoaded = true;
+  const hashes = [];
   const loadText = async (path, target, fallback) => {
     if (!target) return;
     try {
       const res = await fetch(path);
       if (!res.ok) throw new Error(res.statusText);
-      target.textContent = (await res.text()).trim();
+      const text = await res.text();
+      target.textContent = text.trim();
+      const hash = await sha256Short(text);
+      if (hash) hashes.push(`${path}:${hash}`);
     } catch {
       target.textContent = fallback;
     }
@@ -313,6 +334,13 @@ async function loadSources() {
     loadText("script.js", xrayJs, "// Open over http(s) to load script.js"),
     loadText("sw.js", xraySw, "// Open over http(s) to load sw.js")
   ]);
+  if (hashes.length) {
+    hashSummary = hashes.join(" · ");
+  } else {
+    const domHash = await sha256Short(document.documentElement.outerHTML);
+    hashSummary = domHash ? `dom:${domHash}` : "requires https";
+  }
+  renderXray();
 }
 
 const XRAY_INSPECT_SELECTOR =
@@ -550,6 +578,7 @@ function renderXray() {
       ["viewTransitions", typeof document.startViewTransition === "function" ? "supported" : "unsupported"],
       ["clipboard / share", `${navigator.clipboard ? "yes" : "no"} / ${typeof navigator.share === "function" ? "yes" : "no"}`],
       ["indexedDB", idbStatus],
+      ["sha256", hashSummary],
       ["performance", getPerformanceSummary()],
       ["in view", visibleSections.size ? Array.from(visibleSections).join(", ") : "none"],
       ["DOM / Shadow", `${document.querySelectorAll("*").length} nodes / ${cardCount} <repo-card>`],
