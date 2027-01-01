@@ -157,6 +157,42 @@ button:active {
   transform: translateY(0);
 }
 
+kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.help-dialog {
+  max-width: 28rem;
+  width: calc(100% - 2rem);
+  padding: 1.25rem;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.help-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(2px);
+}
+
+.help-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.help-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
 :root[data-xray="on"] main,
 :root[data-xray="on"] main :is(section, header, h1, h2, h3, p, ul, li, dl, details, summary, repo-card, canvas, a, button):not(#xray-inspect) {
   outline: 1px dashed var(--xray);

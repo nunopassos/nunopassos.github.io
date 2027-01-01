@@ -19,6 +19,7 @@
         <button id="theme-toggle" type="button" data-xray-role="theme" title="Toggle theme (T)">Theme: dark</button>
         <button id="xray-toggle" type="button" aria-pressed="false" title="Toggle X-Ray Inspector (X)">X-Ray: off</button>
         <button id="share-btn" type="button" data-xray-role="share/clip">Share</button>
+        <button id="help-btn" type="button" data-xray-role="dialog" aria-label="Shortcuts and help" title="Shortcuts &amp; help (?)">?</button>
       </div>
     </header>
     <p id="xray-inspect" class="xray-inspect-bar" hidden aria-live="polite">Hover any outlined element to inspect; click text to pin.</p>
@@ -38,7 +39,7 @@
         <summary>Architecture (5 files)</summary>
         <dl class="docs-grid">
           <dt><code>index.html</code></dt>
-          <dd>Semantic HTML5 landmarks and the X-Ray Inspector shell.</dd>
+          <dd>Semantic HTML5 landmarks, native <code>&lt;dialog&gt;</code> help modal, and the X-Ray Inspector shell.</dd>
           <dt><code>styles.css</code></dt>
           <dd>Custom properties, <code>@keyframes</code>, <code>prefers-reduced-motion</code>, X-Ray outlines, and View Transitions.</dd>
           <dt><code>script.js</code></dt>
@@ -89,5 +90,25 @@
       </details>
     </aside>
   </main>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-heading">
+    <div class="help-header">
+      <h2 id="help-heading">Shortcuts &amp; Tips</h2>
+      <form method="dialog">
+        <button type="submit" aria-label="Close help">Close</button>
+      </form>
+    </div>
+    <dl class="docs-grid">
+      <dt><kbd>T</kbd></dt>
+      <dd>Toggle light / dark theme</dd>
+      <dt><kbd>X</kbd></dt>
+      <dd>Toggle X-Ray Inspector</dd>
+      <dt><kbd>?</kbd></dt>
+      <dd>Open or close this dialog</dd>
+      <dt><kbd>Esc</kbd></dt>
+      <dd>Close dialog (native top-layer behavior)</dd>
+      <dt>Click text</dt>
+      <dd>Pin or unpin an element while X-Ray is on</dd>
+    </dl>
+  </dialog>
 </body>
 </html>

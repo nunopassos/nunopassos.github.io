@@ -15,6 +15,8 @@ const xrayJson = document.getElementById("xray-json");
 const xrayCopyJson = document.getElementById("xray-copy-json");
 const xrayReplay = document.getElementById("xray-replay");
 const shareBtn = document.getElementById("share-btn");
+const helpBtn = document.getElementById("help-btn");
+const helpDialog = document.getElementById("help-dialog");
 const reposRefresh = document.getElementById("repos-refresh");
 const reposStatus = document.getElementById("repos-status");
 const reposList = document.getElementById("repos-list");
@@ -100,6 +102,12 @@ const TECH_STACK = [
     role: "Redraws the Canvas chart on container resize and tracks visible landmark sections",
     decision: "Avoids layout-thrashing scroll/resize polling by reacting only when geometry or visibility changes.",
     how: "ResizeObserver watches #repo-chart; IntersectionObserver tracks <section> landmarks for X-Ray."
+  },
+  {
+    name: "Native <dialog> (Top-Layer Modal)",
+    role: "Keyboard shortcuts & quick-help modal triggered by ? or the ? button",
+    decision: "Provides native top-layer rendering, ::backdrop, Escape dismissal, and focus trapping with zero modal libraries.",
+    how: "helpDialog.showModal() opens <dialog id='help-dialog'>; <form method='dialog'> and backdrop clicks close it."
   },
   {
     name: "GitHub Pages",
@@ -650,9 +658,30 @@ if (docsTech && !docsTech.hasChildNodes()) {
   });
 }
 
+if (helpBtn && helpDialog) {
+  helpBtn.addEventListener("click", () => {
+    if (helpDialog.open) {
+      helpDialog.close();
+    } else {
+      helpDialog.showModal();
+      recordTrace("dialog: opened");
+    }
+  });
+  helpDialog.addEventListener("click", (e) => {
+    if (e.target === helpDialog) helpDialog.close();
+  });
+  helpDialog.addEventListener("close", () => recordTrace("dialog: closed"));
+}
+
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable='true']")) return;
+  if (e.key === "?" && helpBtn) {
+    e.preventDefault();
+    helpBtn.click();
+    return;
+  }
+  if (helpDialog && helpDialog.open) return;
   const key = e.key.toLowerCase();
   if (key === "x" && xrayToggle) xrayToggle.click();
   if (key === "t" && themeToggle) themeToggle.click();
