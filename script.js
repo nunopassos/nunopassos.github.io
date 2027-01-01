@@ -30,6 +30,34 @@ let swStatus = "not checked";
 let idbStatus = "indexedDB" in window ? "checking…" : "unsupported";
 const visibleSections = new Set();
 
+const numberFormatter = new Intl.NumberFormat();
+const relativeTimeFormatter =
+  typeof Intl.RelativeTimeFormat === "function"
+    ? new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+    : null;
+
+function formatRelativeTime(isoDate) {
+  if (!isoDate) return "";
+  const time = Date.parse(isoDate);
+  if (Number.isNaN(time)) return "";
+  if (!relativeTimeFormatter) return new Date(time).toLocaleDateString();
+  const diffSec = Math.round((time - Date.now()) / 1000);
+  const units = [
+    ["year", 31536000],
+    ["month", 2592000],
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+    ["second", 1]
+  ];
+  for (const [unit, secs] of units) {
+    if (Math.abs(diffSec) >= secs || unit === "second") {
+      return relativeTimeFormatter.format(Math.round(diffSec / secs), unit);
+    }
+  }
+  return "";
+}
+
 const TECH_STACK = [
   {
     name: "HTML5 & Semantic Landmarks",
@@ -110,6 +138,12 @@ const TECH_STACK = [
     how: "helpDialog.showModal() opens <dialog id='help-dialog'>; <form method='dialog'> and backdrop clicks close it."
   },
   {
+    name: "Intl API (RelativeTimeFormat & NumberFormat)",
+    role: "Locale-aware relative timestamps on <repo-card> and formatted numbers on the chart",
+    decision: "Formats dates and numbers in the visitor's own locale natively without shipping date libraries.",
+    how: "formatRelativeTime() uses Intl.RelativeTimeFormat; Intl.NumberFormat formats counts and KB sizes."
+  },
+  {
     name: "GitHub Pages",
     role: "Static HTTPS hosting directly from the main branch",
     decision: "Zero-build deployment: every push updates the live site with no bundler or server.",
@@ -127,7 +161,8 @@ class RepoCard extends HTMLElement {
     const name = this.getAttribute("name") || "";
     const url = this.getAttribute("url") || "#";
     const desc = this.getAttribute("description") || "";
-    const stars = this.getAttribute("stars") || "0";
+    const stars = Number(this.getAttribute("stars") || 0);
+    const updated = this.getAttribute("updated") || "";
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -158,6 +193,7 @@ class RepoCard extends HTMLElement {
         a { color: inherit; }
         .stars { color: var(--muted); font-weight: 400; font-size: 0.85em; }
         p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9em; }
+        time { display: block; margin-top: 0.25rem; color: var(--muted); font-size: 0.8em; }
       </style>
     `;
 
@@ -170,13 +206,20 @@ class RepoCard extends HTMLElement {
     link.textContent = name;
     const starsEl = document.createElement("span");
     starsEl.className = "stars";
-    starsEl.textContent = `★ ${stars}`;
+    starsEl.textContent = `★ ${numberFormatter.format(stars)}`;
     top.append(link, starsEl);
     card.appendChild(top);
     if (desc) {
       const p = document.createElement("p");
       p.textContent = desc;
       card.appendChild(p);
+    }
+    const rel = formatRelativeTime(updated);
+    if (rel) {
+      const timeEl = document.createElement("time");
+      timeEl.dateTime = updated;
+      timeEl.textContent = `Updated ${rel}`;
+      card.appendChild(timeEl);
     }
     this.shadowRoot.appendChild(card);
   }
@@ -383,6 +426,9 @@ function renderReposList(repos) {
     if (repo.description) {
       card.setAttribute("description", repo.description);
     }
+    if (repo.updated_at) {
+      card.setAttribute("updated", repo.updated_at);
+    }
     li.appendChild(card);
     reposList.appendChild(li);
   });
@@ -498,6 +544,7 @@ function renderXray() {
     const cardCount = document.querySelectorAll("repo-card").length;
     renderDefinitionList(xrayMeta, [
       ["origin", location.origin === "null" ? "file://" : location.origin],
+      ["locale", Intl.DateTimeFormat().resolvedOptions().locale],
       ["viewport", `${window.innerWidth}x${window.innerHeight}px`],
       ["online / motion", `${navigator.onLine ? "online" : "offline"} / ${reducedMotion ? "reduced" : "full"}`],
       ["viewTransitions", typeof document.startViewTransition === "function" ? "supported" : "unsupported"],
@@ -779,7 +826,7 @@ function drawRepoChart() {
 
     ctx.fillStyle = isHover ? accent : fg;
     ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
-    const meta = `${repo.size ?? 0} KB${repo.language ? ` · ${repo.language}` : ""}`;
+    const meta = `${numberFormatter.format(repo.size ?? 0)} KB${repo.language ? ` · ${repo.language}` : ""}`;
     ctx.fillText(repo.name, padX, y + 14);
     ctx.fillStyle = muted;
     const metaW = ctx.measureText(meta).width;
